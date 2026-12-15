@@ -1,0 +1,8 @@
+{
+  "table": "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR",
+  "discovery": "/home/claude/teradata-migration-new/records/DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR/discovery.json",
+  "write_to": "/home/claude/teradata-migration-new/records/DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR/analysis.json",
+  "notes": [
+    "Confirm how mixed-case MEMBER_ID values join"
+  ]
+}

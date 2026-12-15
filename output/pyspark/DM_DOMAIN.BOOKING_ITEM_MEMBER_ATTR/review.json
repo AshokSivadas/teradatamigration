@@ -1,0 +1,8 @@
+{
+  "mismatches": [],
+  "observations": [
+    {"source_lines": "36-38", "job_lines": "39-45", "issue": "Equal EFFECTIVE_DT and LOAD_TS for one member gives an arbitrary choice in both systems; carried as an open question for the data owner.", "severity": "low"},
+    {"source_lines": "26-30", "job_lines": "53-63", "issue": "CHAR columns are trimmed in the output; downstream readers must not rely on padded values. Documented in conversion_notes.md.", "severity": "low"}
+  ],
+  "checked": ["filters", "joins", "aggregations", "dates", "nulls", "skill rules", "gap tests"]
+}

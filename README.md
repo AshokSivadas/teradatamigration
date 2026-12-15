@@ -1,96 +1,81 @@
-# Teradata-to-PySpark migration accelerator: starter code
+# Teradata-to-PySpark migration accelerator (handover design)
 
-This is the working skeleton of the accelerator described in the document
-"Agentic Teradata-to-PySpark migration accelerator: explained".
-It contains the coordinator (`mig`), the record formats, the three Claude Code agents,
-the shared conversion rules, and tests. Discovery scanning (your sqlglot prototype)
-plugs in by writing `discovery.json` files in the format in `schemas/`.
+A coordinator (`mig`), three Claude Code agents and a shared rules skill that move Teradata BTEQ
+scripts and stored procedures to PySpark, one table at a time, with evidence-backed decisions,
+owner approvals and reconciliation before anything is switched off.
 
-## Where each file goes
+A worked sample is included: `DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR`, taken from discovery to its
+first clean reconciliation run. See [sample/RUN_LOG.md](sample/RUN_LOG.md).
+
+## Repository layout
 
 ```text
-teradata-pyspark-accelerator/
-  README.md
-  requirements.txt
-  config.yaml
-  mig/__init__.py
-  mig/__main__.py
-  mig/cli.py              the coordinator commands
-  mig/state.py            decisions, status and owners tables (SQLite for the demo)
-  mig/hashing.py          fingerprints
-  mig/evidence.py         checks every evidence citation exists at its commit
-  mig/reconcile.py        compares old and new outputs (PySpark)
-  schemas/discovery.schema.json
-  schemas/analysis.schema.json
-  overrides/discovery.yaml
-  records/DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR/discovery.json   sample record
-  .claude/agents/designer.md
-  .claude/agents/converter.md
-  .claude/agents/reviewer.md
-  .claude/skills/teradata-to-pyspark/SKILL.md
-  .claude/commands/analyse.md
-  .claude/commands/convert.md
-  .claude/commands/review.md
-  tests/test_flow.py
-  tests/test_reconcile.py
+mig/                     coordinator and tools
+  cli.py                 the mig commands (step order, gates, decisions)
+  scan.py                scanner: BTEQ, DDL, Azkaban, shell scripts -> discovery records
+  state.py               decisions (insert-only), status, owners
+  evidence.py            checks every citation exists at its commit
+  reconcile.py           compares old and new outputs (PySpark)
+  hashing.py             fingerprints
+schemas/                 discovery and analysis record formats
+.claude/agents/          designer.md, converter.md, reviewer.md
+.claude/commands/        /analyse, /convert, /review
+.claude/skills/teradata-to-pyspark/SKILL.md   shared conversion rules
+sample/teradata/         sample Teradata objects: DDL, seed, BTEQ, Azkaban job, shell scripts
+sample/run_sample.py     runs the sample parallel run offline
+sample/RUN_LOG.md        the recorded sample run
+scripts/run_on_teradata_trial.py   runs the sample against a live Teradata system
+records/<table>/         scan, discovery and analysis records (with history)
+output/pyspark/<table>/  generated job, tests, notes, review, reconciliation runs
+tests/                   coordinator, reconciliation and sample tests
 ```
 
-## Set up (Windows, VS Code terminal)
+## Set up
 
-```powershell
+```bash
 python -m venv .venv
-.venv\Scripts\activate
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python -m pytest -q          # 8 tests; the 2 reconciliation tests need Java for PySpark
+python -m pytest -q tests output     # 18 tests; Spark tests need Java
 ```
 
-Edit `config.yaml`: point `repos` at your local clone of the Teradata scripts repository,
-and set the owner for each schema.
+## Migrate one table
 
-## One table, end to end
-
-```powershell
+```bash
 python -m mig init
-python -m mig register records/DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR/discovery.json --wave 1
-
-python -m mig analyse DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR
-#   in Claude Code:  /analyse DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR
-python -m mig record-analysis DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR
-
-python -m mig approve DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR --as loyalty.owner
-
-#   in Claude Code:  /convert DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR
-python -m mig record-conversion DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR
-
-#   in Claude Code:  /review DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR
-python -m mig record-review DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR --as ashok
-
-python -m mig reconcile DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR --old exports/td_booking --new shadow/booking --keys BOOKING_ITEM_ID
+python -m mig.scan --root sample/teradata --repo-name accelerator-sample --out records
+python -m mig register records/<TABLE>/scan.json --wave 1
+python -m mig analyse <TABLE>                 # then in Claude Code: /analyse <TABLE>
+python -m mig record-analysis <TABLE>
+python -m mig approve <TABLE> --as <owner>    # demo stand-in for SSO
+#                                               in Claude Code: /convert <TABLE>
+python -m mig record-conversion <TABLE>
+#                                               in Claude Code: /review <TABLE>
+python -m mig record-review <TABLE> --as <engineer>
+python -m mig reconcile <TABLE> --old <teradata export> --new <shadow output> --keys <KEY>
 python -m mig status
-python -m mig history DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR
+```
+
+## Run the sample against Teradata
+
+```bash
+export TD_HOST=... TD_USER=... TD_PASSWORD=...   # never commit these
+python scripts/run_on_teradata_trial.py --setup --run-date 2026-12-15
+python sample/run_sample.py
+python -m mig reconcile DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR --old sample/out/old --new sample/out/new --keys BOOKING_ITEM_ID
 ```
 
 ## Corrections
 
-| What is wrong | Do this |
+| Problem | Do this |
 | --- | --- |
 | Agent missed something | `python -m mig analyse <TABLE> --note "..."`, then `/analyse` again |
 | You disagree with the decision | `python -m mig override <TABLE> disposition=RETIRE --as <you> --reason "..."` |
-| Discovery got a fact wrong | Add it to `overrides/discovery.yaml`, then `register` again |
-| Generated code is wrong | Edit it, commit, and create `output/pyspark/<TABLE>/.human_edited` so re-runs propose instead of overwrite |
+| Discovery got a fact wrong | Add it to `overrides/discovery.yaml`, then register again |
+| Generated code is wrong | Edit and commit it; create `.human_edited` in its folder |
 | The mistake will repeat | Add a numbered rule to `.claude/skills/teradata-to-pyspark/SKILL.md` |
 
-## What the coordinator enforces
+## Not built yet
 
-- Steps run only in order; anything else prints `REFUSED` with the reason.
-- An analysis is recorded only if it matches the schema and every citation exists at its commit.
-- Only the owner mapped to a table's schema can approve or reject it.
-- `convert` is refused unless the latest decision approves the current analysis fingerprint.
-- An override is locked as human-made, keeps the earlier version in `history/`, and needs approval again.
-- Decisions can be added but never edited or deleted.
-
-## Demo shortcuts, to replace for production
-
-- `--as <user>` stands in for company login (SSO).
-- SQLite stands in for PostgreSQL.
-- Records live in the repository; production can move them to Amazon S3.
+Stage handovers and open items (specified in the design document), the approval screen with SSO,
+PostgreSQL state, cutover and decommission scripts.

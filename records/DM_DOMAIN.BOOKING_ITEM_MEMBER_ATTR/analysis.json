@@ -1,0 +1,34 @@
+{
+  "object_id": "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR",
+  "summary": "One row per booking item flown in the last 400 days, with route, cabin, fare and the member's latest loyalty tier. Fully rebuilt by a BTEQ script that Azkaban runs daily.",
+  "disposition": "REPLACE",
+  "approach": "like_for_like",
+  "confidence": 0.8,
+  "reasons": [
+    "The table is built by one INSERT ... SELECT from two source tables after a full DELETE, so one PySpark job can replace one script.",
+    "The logic is declarative: a filter, a LEFT JOIN and a latest-row selection with QUALIFY; no cursors, loops or dynamic SQL.",
+    "The BTEQ housekeeping (logon, error checks, COLLECT STATISTICS, logoff) does not need converting."
+  ],
+  "evidence": [
+    "accelerator-sample@94243fe:sample/teradata/bteq/booking_item_member_attr.bteq:10-10",
+    "accelerator-sample@94243fe:sample/teradata/bteq/booking_item_member_attr.bteq:13-42",
+    "accelerator-sample@94243fe:sample/teradata/ddl/booking_tables.sql:7-7",
+    "accelerator-sample@94243fe:sample/teradata/ddl/booking_tables.sql:17-18",
+    "accelerator-sample@94243fe:sample/teradata/azkaban/booking_item_member_attr.job:1-3",
+    "accelerator-sample@94243fe:sample/teradata/scripts/run_booking_item_member_attr.sh:4-5"
+  ],
+  "gaps": [
+    "MEMBER_ID is NOT CASESPECIFIC in both tables and is the join key: Teradata matches 'm001' to 'M001'; Spark will not unless both sides are compared case-insensitively.",
+    "TIER_CODE is CHAR(10): Teradata pads with spaces; the output must keep or trim consistently and comparisons must ignore trailing spaces.",
+    "The 400-day window and LOAD_DT use CURRENT_DATE: pass the run date as a parameter so runs are repeatable and comparable with Teradata.",
+    "Latest tier is chosen by EFFECTIVE_DT DESC, LOAD_TS DESC: if both are equal for a member the choice is arbitrary in both systems; add a deterministic tie-breaker or confirm duplicates cannot occur.",
+    "MEMBER_ID and PNR are personal data: they must not be printed or logged by the job.",
+    "A shell script triggers airflow:dag_replicate_td_booking_item_member_attr after each load: retire or re-point it at cutover.",
+    "No query-log export was provided, so current Teradata users of this table are unknown."
+  ],
+  "needs_human": true,
+  "notes_applied": [
+    "Confirm how mixed-case MEMBER_ID values join: Teradata joins them as equal because the column is NOT CASESPECIFIC; recorded as the first gap."
+  ],
+  "authored_by": "agent"
+}

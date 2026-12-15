@@ -1,0 +1,197 @@
+{
+  "object_id": "table:DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR",
+  "source_refs": {
+    "accelerator-sample": "HEAD@94243fe"
+  },
+  "producer": {
+    "type": "bteq",
+    "file": "sample/teradata/bteq/booking_item_member_attr.bteq",
+    "lines": 49,
+    "chain": [
+      "sample/teradata/azkaban/booking_item_member_attr.job",
+      "sample/teradata/scripts/run_booking_item_member_attr.sh",
+      "sample/teradata/bteq/booking_item_member_attr.bteq"
+    ]
+  },
+  "statements": [
+    {
+      "kind": "bteq_command",
+      "start": 1,
+      "end": 1
+    },
+    {
+      "kind": "bteq_command",
+      "start": 2,
+      "end": 2
+    },
+    {
+      "kind": "bteq_command",
+      "start": 3,
+      "end": 3
+    },
+    {
+      "kind": "sql",
+      "start": 10,
+      "end": 10,
+      "type": "DELETE",
+      "target": "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR",
+      "sources": []
+    },
+    {
+      "kind": "bteq_command",
+      "start": 11,
+      "end": 11
+    },
+    {
+      "kind": "sql",
+      "start": 13,
+      "end": 42,
+      "type": "INSERT",
+      "target": "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR",
+      "sources": [
+        "ADS_DOMAIN.MEMBER_TIER_HIST",
+        "DM_ORDER.BOOKING_ITEM"
+      ]
+    },
+    {
+      "kind": "bteq_command",
+      "start": 43,
+      "end": 43
+    },
+    {
+      "kind": "sql",
+      "start": 45,
+      "end": 45,
+      "type": "COLLECT",
+      "target": null,
+      "sources": []
+    },
+    {
+      "kind": "bteq_command",
+      "start": 47,
+      "end": 47
+    },
+    {
+      "kind": "bteq_command",
+      "start": 48,
+      "end": 48
+    },
+    {
+      "kind": "bteq_command",
+      "start": 49,
+      "end": 49
+    }
+  ],
+  "schedule": {
+    "waits": [
+      "check_booking_item",
+      "check_member_tier_hist"
+    ]
+  },
+  "reads": [
+    "table:ADS_DOMAIN.MEMBER_TIER_HIST",
+    "table:DM_ORDER.BOOKING_ITEM"
+  ],
+  "writes": [
+    "table:DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR"
+  ],
+  "runtime_edges": [
+    {
+      "via": "sample/teradata/scripts/run_booking_item_member_attr.sh",
+      "to": "airflow:dag_replicate_td_booking_item_member_attr"
+    }
+  ],
+  "columns": {
+    "BOOKING_ITEM_ID": {
+      "type": "VARCHAR(20)",
+      "casespecific": false
+    },
+    "PNR": {
+      "type": "CHAR(6)",
+      "casespecific": false
+    },
+    "MEMBER_ID": {
+      "type": "VARCHAR(40)",
+      "casespecific": false
+    },
+    "FLIGHT_DATE": {
+      "type": "DATE"
+    },
+    "ROUTE": {
+      "type": "VARCHAR(7)",
+      "casespecific": false
+    },
+    "CABIN": {
+      "type": "CHAR(1)",
+      "casespecific": false
+    },
+    "FARE_AMOUNT": {
+      "type": "DECIMAL(12, 2)"
+    },
+    "TIER_CODE": {
+      "type": "CHAR(10)",
+      "casespecific": false
+    },
+    "LOAD_DT": {
+      "type": "DATE"
+    }
+  },
+  "source_columns": {
+    "ADS_DOMAIN.MEMBER_TIER_HIST": {
+      "MEMBER_ID": {
+        "type": "VARCHAR(40)",
+        "casespecific": false
+      },
+      "TIER_CODE": {
+        "type": "CHAR(10)",
+        "casespecific": false
+      },
+      "EFFECTIVE_DT": {
+        "type": "DATE"
+      },
+      "LOAD_TS": {
+        "type": "TIMESTAMP(0)"
+      }
+    },
+    "DM_ORDER.BOOKING_ITEM": {
+      "BOOKING_ITEM_ID": {
+        "type": "VARCHAR(20)",
+        "casespecific": false
+      },
+      "PNR": {
+        "type": "CHAR(6)",
+        "casespecific": false
+      },
+      "MEMBER_ID": {
+        "type": "VARCHAR(40)",
+        "casespecific": false
+      },
+      "FLIGHT_DATE": {
+        "type": "DATE"
+      },
+      "ORIGIN": {
+        "type": "CHAR(3)",
+        "casespecific": false
+      },
+      "DESTINATION": {
+        "type": "CHAR(3)",
+        "casespecific": false
+      },
+      "CABIN": {
+        "type": "CHAR(1)",
+        "casespecific": false
+      },
+      "FARE_AMOUNT": {
+        "type": "DECIMAL(12, 2)"
+      },
+      "BOOKED_TS": {
+        "type": "TIMESTAMP(0)"
+      }
+    }
+  },
+  "pii": [
+    "MEMBER_ID",
+    "PNR"
+  ],
+  "input_hash": "sha256:dd032f66c2021fe55b24260055b00c3df2773ea7135cad84394a0bfbed759419"
+}

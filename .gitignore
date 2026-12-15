@@ -6,3 +6,5 @@ spark-warehouse/
 metastore_db/
 derby.log
 *.pyc
+sample/out/
+sample/teradata_metadata/
