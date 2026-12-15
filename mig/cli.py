@@ -1,0 +1,392 @@
+"""mig - the coordinator for the Teradata-to-PySpark migration accelerator.
+
+The coordinator is ordinary software, not AI. It:
+  * runs each step only when the table has reached the step before it,
+  * validates and records what agents write (agents only write files),
+  * refuses to convert anything without an approval of the CURRENT analysis,
+  * keeps a full, insert-only history of every decision.
+
+Usage (from the repository root):
+  python -m mig init
+  python -m mig register records/<TABLE>/discovery.json [--wave 1]
+  python -m mig analyse <TABLE> [--note "..."]        # prepares the task; run /analyse in Claude Code
+  python -m mig record-analysis <TABLE>                # validates and records the agent's analysis.json
+  python -m mig approve <TABLE> --as <user> [--reason "..."]
+  python -m mig reject  <TABLE> --as <user> --reason "..."
+  python -m mig override <TABLE> disposition=RETIRE --as <user> --reason "..."
+  python -m mig convert <TABLE>                        # gate check; run /convert in Claude Code
+  python -m mig record-conversion <TABLE>
+  python -m mig record-review <TABLE> --as <user>
+  python -m mig reconcile <TABLE> --old <path> --new <path> --keys COL1,COL2
+  python -m mig status [--wave N]
+  python -m mig history <TABLE>
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import sys
+from pathlib import Path
+
+import yaml
+from jsonschema import Draft202012Validator
+
+from . import evidence
+from .hashing import hash_file, hash_json
+from .state import GateError, State
+
+SCHEMAS = Path(__file__).resolve().parent.parent / "schemas"
+
+
+# ---------------------------------------------------------------- helpers
+# Paths are relative to the folder the command is run from (the repository root).
+def _root() -> Path: return Path.cwd()
+def _config_file() -> Path: return _root() / "config.yaml"
+def _records() -> Path: return _root() / "records"
+def _output() -> Path: return _root() / "output" / "pyspark"
+
+
+def load_config() -> dict:
+    if _config_file().exists():
+        return yaml.safe_load(_config_file().read_text(encoding="utf-8")) or {}
+    return {}
+
+
+def state() -> State:
+    cfg = load_config()
+    return State(_root() / cfg.get("state_db", "state.db"))
+
+
+def table_dir(table: str) -> Path:
+    return _records() / table
+
+
+def validate(record: dict, schema_name: str) -> list[str]:
+    schema = json.loads((SCHEMAS / schema_name).read_text(encoding="utf-8"))
+    v = Draft202012Validator(schema)
+    return [f"{'/'.join(map(str, e.path)) or '(root)'}: {e.message}" for e in v.iter_errors(record)]
+
+
+def save_with_history(path: Path, record: dict) -> None:
+    """Write a record; keep every earlier version under history/."""
+    if path.exists():
+        hist = path.parent / "history"
+        hist.mkdir(exist_ok=True)
+        n = len(list(hist.glob(f"{path.stem}-*.json"))) + 1
+        shutil.copy(path, hist / f"{path.stem}-{n:03d}.json")
+    path.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def apply_discovery_overrides(record: dict, table: str) -> dict:
+    """Merge human corrections from overrides/discovery.yaml so they survive every re-scan."""
+    f = _root() / "overrides" / "discovery.yaml"
+    if not f.exists():
+        return record
+    all_overrides = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
+    o = all_overrides.get(table)
+    if not o:
+        return record
+    for t in o.get("add_reads", []):
+        if t not in record.setdefault("reads", []):
+            record["reads"].append(t)
+    for t in o.get("remove_reads", []):
+        record["reads"] = [r for r in record.get("reads", []) if r != t]
+    for edge in o.get("add_runtime_edges", []):
+        if edge not in record.setdefault("runtime_edges", []):
+            record["runtime_edges"].append(edge)
+    for col in o.get("add_pii", []):
+        if col not in record.setdefault("pii", []):
+            record["pii"].append(col)
+    record.setdefault("overrides_applied", []).append(
+        {"author": o.get("author", "unknown"), "reason": o.get("reason", "")})
+    return record
+
+
+def fail(msg: str) -> None:
+    print(f"REFUSED: {msg}", file=sys.stderr)
+    sys.exit(2)
+
+
+# ---------------------------------------------------------------- commands
+def cmd_init(args) -> None:
+    cfg = load_config()
+    s = state()
+    for domain, approver in (cfg.get("owners") or {}).items():
+        s.set_owner(domain, approver)
+    _records().mkdir(exist_ok=True)
+    _output().mkdir(parents=True, exist_ok=True)
+    print(f"State ready; {len(cfg.get('owners') or {})} owner mapping(s) loaded.")
+
+
+def cmd_register(args) -> None:
+    src = Path(args.discovery)
+    record = json.loads(src.read_text(encoding="utf-8"))
+    problems = validate(record, "discovery.schema.json")
+    if problems:
+        fail("discovery record invalid:\n  " + "\n  ".join(problems))
+    table = record["object_id"].removeprefix("table:")
+    record = apply_discovery_overrides(record, table)
+    record.pop("input_hash", None)
+    record["input_hash"] = hash_json(record)
+    d = table_dir(table)
+    d.mkdir(parents=True, exist_ok=True)
+    target = d / "discovery.json"
+    old_hash = None
+    if target.exists():
+        old_hash = json.loads(target.read_text(encoding="utf-8")).get("input_hash")
+    if old_hash == record["input_hash"]:
+        print(f"{table}: unchanged since last scan.")
+        return
+    if src.resolve() != target.resolve() or old_hash is not None:
+        save_with_history(target, record)
+    else:
+        target.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    s = state()
+    s.set_stage(table, "discovered", wave=args.wave)
+    note = " (changed: earlier analysis and approval no longer apply)" if old_hash else ""
+    print(f"{table}: registered at stage 'discovered'{note}.")
+
+
+def cmd_analyse(args) -> None:
+    s = state()
+    try:
+        s.require_stage(args.table, ["discovered", "analysed"])
+    except GateError as e:
+        fail(str(e))
+    d = table_dir(args.table)
+    current = d / "analysis.json"
+    if current.exists() and json.loads(current.read_text(encoding="utf-8")).get("authored_by") == "human":
+        fail("the current analysis was overridden by a person and is locked; "
+             "use 'override' to change it, or delete the override deliberately")
+    task = {
+        "table": args.table,
+        "discovery": str(d / "discovery.json"),
+        "write_to": str(d / "analysis.json"),
+        "notes": args.note or [],
+    }
+    (d / "task_analyse.json").write_text(json.dumps(task, indent=2) + "\n", encoding="utf-8")
+    print(f"Task prepared. In Claude Code, run:  /analyse {args.table}")
+    print(f"Then record the result with:        python -m mig record-analysis {args.table}")
+
+
+def cmd_record_analysis(args) -> None:
+    s = state()
+    try:
+        s.require_stage(args.table, ["discovered", "analysed"])
+    except GateError as e:
+        fail(str(e))
+    path = table_dir(args.table) / "analysis.json"
+    if not path.exists():
+        fail(f"{path} not found; the agent has not written it yet")
+    a = json.loads(path.read_text(encoding="utf-8"))
+    problems = validate(a, "analysis.schema.json")
+    if a.get("object_id") != args.table:
+        problems.append(f"object_id is {a.get('object_id')}, expected {args.table}")
+    problems += evidence.check(a.get("evidence", []), load_config().get("repos") or {})
+    if problems:
+        fail("analysis rejected:\n  " + "\n  ".join(problems))
+    h = hash_file(path)
+    s.add_decision(args.table, h, "proposed", actor="designer-agent", actor_role="agent",
+                   disposition=a["disposition"])
+    s.set_stage(args.table, "analysed")
+    flag = "  NEEDS HUMAN REVIEW (see gaps)" if a["needs_human"] else ""
+    print(f"{args.table}: analysis recorded ({a['disposition']}, confidence {a['confidence']}).{flag}")
+    print(f"Owner to approve: {s.owner_of(args.table) or 'no owner mapped for this domain'}")
+
+
+def _owner_check(s: State, table: str, user: str) -> None:
+    owner = s.owner_of(table)
+    if owner is None:
+        fail(f"no owner mapped for domain of {table}; add it to config.yaml and run init")
+    if user != owner:
+        fail(f"{user} is not the owner of {table}; only {owner} can decide")
+
+
+def cmd_decide(args, status: str) -> None:
+    s = state()
+    try:
+        s.require_stage(args.table, ["analysed"])
+    except GateError as e:
+        fail(str(e))
+    _owner_check(s, args.table, args.user)
+    path = table_dir(args.table) / "analysis.json"
+    a = json.loads(path.read_text(encoding="utf-8"))
+    h = hash_file(path)
+    s.add_decision(args.table, h, status, actor=args.user, actor_role="owner",
+                   disposition=a["disposition"], reason=args.reason)
+    if status == "approved":
+        s.set_stage(args.table, "approved")
+    print(f"{args.table}: {status} by {args.user} for analysis {h[:19]}...")
+
+
+def cmd_override(args) -> None:
+    s = state()
+    try:
+        s.require_stage(args.table, ["analysed", "approved"])
+    except GateError as e:
+        fail(str(e))
+    path = table_dir(args.table) / "analysis.json"
+    a = json.loads(path.read_text(encoding="utf-8"))
+    for kv in args.changes:
+        if "=" not in kv:
+            fail(f"expected key=value, got {kv}")
+        k, v = kv.split("=", 1)
+        if k in ("confidence",):
+            v = float(v)
+        elif k in ("needs_human",):
+            v = v.lower() == "true"
+        elif k in ("gaps", "reasons", "evidence"):
+            v = a.get(k, []) + [v]
+        a[k] = v
+    a["authored_by"] = "human"
+    problems = validate(a, "analysis.schema.json")
+    if problems:
+        fail("override would make the analysis invalid:\n  " + "\n  ".join(problems))
+    save_with_history(path, a)
+    h = hash_file(path)
+    s.add_decision(args.table, h, "overridden", actor=args.user, actor_role="engineer",
+                   disposition=a["disposition"], reason=args.reason)
+    s.set_stage(args.table, "analysed")
+    print(f"{args.table}: overridden by {args.user}; locked as human-made. Owner approval needed again.")
+
+
+def cmd_convert(args) -> None:
+    s = state()
+    try:
+        s.require_stage(args.table, ["approved"])
+        path = table_dir(args.table) / "analysis.json"
+        s.require_approval(args.table, hash_file(path))
+    except GateError as e:
+        fail(str(e))
+    out = _output() / args.table
+    if out.exists() and (out / ".human_edited").exists():
+        print("Note: a person has edited this code; the agent must propose changes, not overwrite.")
+    print(f"Approved. In Claude Code, run:  /convert {args.table}")
+    print(f"Then record the result with:    python -m mig record-conversion {args.table}")
+
+
+def cmd_record_conversion(args) -> None:
+    s = state()
+    try:
+        s.require_stage(args.table, ["approved"])
+        s.require_approval(args.table, hash_file(table_dir(args.table) / "analysis.json"))
+    except GateError as e:
+        fail(str(e))
+    out = _output() / args.table
+    jobs = list(out.glob("job_*.py")) if out.exists() else []
+    tests = list(out.glob("test_*.py")) if out.exists() else []
+    if not jobs or not tests:
+        fail(f"expected job_*.py and test_*.py under {out}")
+    s.set_stage(args.table, "converted")
+    print(f"{args.table}: converted ({len(jobs)} job file(s), {len(tests)} test file(s)). "
+          f"Next: /review {args.table}")
+
+
+def cmd_record_review(args) -> None:
+    s = state()
+    try:
+        s.require_stage(args.table, ["converted"])
+    except GateError as e:
+        fail(str(e))
+    review = _output() / args.table / "review.json"
+    if not review.exists():
+        fail(f"{review} not found; run /review {args.table} first")
+    r = json.loads(review.read_text(encoding="utf-8"))
+    if r.get("mismatches"):
+        fail(f"review found {len(r['mismatches'])} mismatch(es); fix them and review again")
+    s.set_stage(args.table, "reviewed", assignee=args.user)
+    print(f"{args.table}: review signed off by {args.user}. Ready for parallel run.")
+
+
+def cmd_reconcile(args) -> None:
+    from .reconcile import reconcile_paths  # imported here so pyspark is only needed for this step
+
+    s = state()
+    try:
+        s.require_stage(args.table, ["reviewed", "in_parallel_run"])
+    except GateError as e:
+        fail(str(e))
+    result = reconcile_paths(args.old, args.new, args.keys.split(","), fmt=args.format)
+    runs_file = _output() / args.table / "reconciliation.json"
+    runs = json.loads(runs_file.read_text(encoding="utf-8")) if runs_file.exists() else []
+    runs.append(result)
+    runs_file.write_text(json.dumps(runs, indent=2) + "\n", encoding="utf-8")
+    needed = int(load_config().get("clean_runs_required", 10))
+    clean = 0
+    for r in reversed(runs):            # count clean runs since the last difference
+        if r["clean"]:
+            clean += 1
+        else:
+            break
+    stage = "reconciled" if clean >= needed else "in_parallel_run"
+    s.set_stage(args.table, stage)
+    verdict = "CLEAN" if result["clean"] else "DIFFERENCES FOUND"
+    print(f"{args.table}: {verdict}. Clean runs in a row: {clean}/{needed}. Stage: {stage}.")
+    if not result["clean"]:
+        print(json.dumps(result, indent=2))
+
+
+def cmd_status(args) -> None:
+    s = state()
+    rows = s.all_status(args.wave)
+    if not rows:
+        print("No tables registered.")
+        return
+    print(f"{'TABLE':50} {'STAGE':16} {'WAVE':4} ASSIGNEE")
+    for r in rows:
+        print(f"{r['object_id']:50} {r['stage']:16} {str(r['wave'] or ''):4} {r['assignee'] or ''}")
+
+
+def cmd_history(args) -> None:
+    for d in state().history(args.table):
+        print(f"{d['created_at']}  {d['status']:10} {d['disposition'] or '':8} "
+              f"{d['actor']} ({d['actor_role']})  {d['analysis_hash'][:19]}...  {d['reason'] or ''}")
+
+
+# ---------------------------------------------------------------- entry point
+def main(argv: list[str] | None = None) -> None:
+    p = argparse.ArgumentParser(prog="mig", description=__doc__.split("\n")[0])
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    sub.add_parser("init").set_defaults(func=cmd_init)
+
+    sp = sub.add_parser("register"); sp.add_argument("discovery"); sp.add_argument("--wave", type=int)
+    sp.set_defaults(func=cmd_register)
+
+    sp = sub.add_parser("analyse"); sp.add_argument("table"); sp.add_argument("--note", action="append")
+    sp.set_defaults(func=cmd_analyse)
+
+    sp = sub.add_parser("record-analysis"); sp.add_argument("table"); sp.set_defaults(func=cmd_record_analysis)
+
+    for name, status in (("approve", "approved"), ("reject", "rejected")):
+        sp = sub.add_parser(name); sp.add_argument("table")
+        sp.add_argument("--as", dest="user", required=True,
+                        help="demo only; in production the identity comes from company login")
+        sp.add_argument("--reason", required=(name == "reject"))
+        sp.set_defaults(func=lambda a, st=status: cmd_decide(a, st))
+
+    sp = sub.add_parser("override"); sp.add_argument("table"); sp.add_argument("changes", nargs="+")
+    sp.add_argument("--as", dest="user", required=True); sp.add_argument("--reason", required=True)
+    sp.set_defaults(func=cmd_override)
+
+    sp = sub.add_parser("convert"); sp.add_argument("table"); sp.set_defaults(func=cmd_convert)
+    sp = sub.add_parser("record-conversion"); sp.add_argument("table"); sp.set_defaults(func=cmd_record_conversion)
+
+    sp = sub.add_parser("record-review"); sp.add_argument("table")
+    sp.add_argument("--as", dest="user", required=True); sp.set_defaults(func=cmd_record_review)
+
+    sp = sub.add_parser("reconcile"); sp.add_argument("table")
+    sp.add_argument("--old", required=True); sp.add_argument("--new", required=True)
+    sp.add_argument("--keys", required=True); sp.add_argument("--format", default="parquet")
+    sp.set_defaults(func=cmd_reconcile)
+
+    sp = sub.add_parser("status"); sp.add_argument("--wave", type=int); sp.set_defaults(func=cmd_status)
+    sp = sub.add_parser("history"); sp.add_argument("table"); sp.set_defaults(func=cmd_history)
+
+    args = p.parse_args(argv)
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Analysis record",
+  "type": "object",
+  "required": ["object_id", "summary", "disposition", "confidence", "reasons", "evidence", "gaps", "needs_human"],
+  "additionalProperties": false,
+  "properties": {
+    "object_id": {"type": "string", "pattern": "^[A-Za-z0-9_]+\\.[A-Za-z0-9_]+$"},
+    "summary": {"type": "string", "minLength": 20, "maxLength": 600},
+    "disposition": {"enum": ["REPLACE", "RETIRE", "REHOST", "KEEP"]},
+    "approach": {"enum": ["like_for_like", "consolidated", "not_applicable"]},
+    "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+    "reasons": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+    "evidence": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+    "gaps": {"type": "array", "items": {"type": "string"}},
+    "needs_human": {"type": "boolean"},
+    "notes_applied": {"type": "array", "items": {"type": "string"}},
+    "authored_by": {"enum": ["agent", "human"]}
+  }
+}

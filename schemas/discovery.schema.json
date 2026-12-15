@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Discovery record",
+  "type": "object",
+  "required": ["object_id", "source_refs", "producer", "reads", "writes", "columns"],
+  "properties": {
+    "object_id": {"type": "string", "pattern": "^table:[A-Za-z0-9_]+\\.[A-Za-z0-9_]+$"},
+    "source_refs": {"type": "object", "additionalProperties": {"type": "string"}},
+    "producer": {
+      "type": "object",
+      "required": ["type", "file"],
+      "properties": {
+        "type": {"enum": ["bteq", "stored_procedure", "informatica", "other"]},
+        "file": {"type": "string"},
+        "lines": {"type": "integer"},
+        "chain": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "schedule": {"type": "object"},
+    "reads": {"type": "array", "items": {"type": "string"}},
+    "writes": {"type": "array", "items": {"type": "string"}},
+    "runtime_edges": {
+      "type": "array",
+      "items": {"type": "object", "required": ["via", "to"],
+                "properties": {"via": {"type": "string"}, "to": {"type": "string"}}}
+    },
+    "replicas": {"type": "array", "items": {"type": "object"}},
+    "columns": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["type"],
+        "properties": {"type": {"type": "string"}, "casespecific": {"type": "boolean"}}
+      }
+    },
+    "pii": {"type": "array", "items": {"type": "string"}},
+    "usage_90d": {"type": "object"},
+    "input_hash": {"type": "string"}
+  }
+}

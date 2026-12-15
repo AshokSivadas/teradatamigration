@@ -1,0 +1,21 @@
+{
+  "object_id": "table:DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR",
+  "source_refs": {"td-etl-scripts": "origin/main@4be1c09"},
+  "producer": {
+    "type": "bteq",
+    "file": "DATS/domain/booking_item_member_attr.bteq",
+    "lines": 256,
+    "chain": ["domain/booking_item_member_attr.job", "SCHEDULE/run_booking_item_member_attr.sh", "COMMON/bteq_runner.sh"]
+  },
+  "schedule": {"time_local": "05:30", "waits": ["check_booking_item", "check_member_tier_hist"]},
+  "reads": ["table:DM_ORDER.BOOKING_ITEM", "table:ADS_DOMAIN.MEMBER_TIER_HIST"],
+  "writes": ["table:DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR"],
+  "runtime_edges": [{"via": "SCRIPTS/triggers/trigger_dag.sh", "to": "airflow:dag_replicate_td_booking_item_member_attr"}],
+  "replicas": [{"fqn": "domain_db.booking_item_member_attr", "format": "iceberg", "mode": "full reload"}],
+  "columns": {
+    "MEMBER_ID": {"type": "VARCHAR(40)", "casespecific": false},
+    "TIER_CODE": {"type": "CHAR(10)", "casespecific": false}
+  },
+  "pii": ["MEMBER_ID"],
+  "usage_90d": {"teradata_direct_users": 3, "replica_readers": ["repo:domain-pipeline-repo", "bi:member_tiers_dashboard"]}
+}

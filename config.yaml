@@ -1,0 +1,18 @@
+# Accelerator settings
+state_db: state.db
+
+# Local clones of the source repositories, used to check evidence citations.
+# The sample keeps its Teradata sources in this repository, under sample/teradata.
+repos:
+  accelerator-sample: .
+  # td-etl-scripts: ../sources/td-etl-scripts
+  # azkaban-jobs:   ../sources/azkaban-jobs
+
+# Who may approve tables in each data domain (the schema name).
+# In production these come from the company directory and logins come from SSO.
+owners:
+  DM_DOMAIN: loyalty.owner
+  DM_ORDER: sales.owner
+
+# Clean reconciliation runs in a row required before a table counts as reconciled
+clean_runs_required: 10

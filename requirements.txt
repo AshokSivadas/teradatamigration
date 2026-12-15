@@ -1,0 +1,6 @@
+pyyaml>=6.0
+jsonschema>=4.20
+sqlglot>=25.0
+teradatasql>=20.0
+pyspark>=3.5
+pytest>=8.0
