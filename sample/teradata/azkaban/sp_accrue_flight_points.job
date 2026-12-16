@@ -1,0 +1,3 @@
+type=command
+command=sh scripts/run_bteq.sh bteq/call_sp_accrue_flight_points.bteq
+dependencies=check_booking_item,check_member_tier_hist

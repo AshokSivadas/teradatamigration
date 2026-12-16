@@ -62,11 +62,18 @@ def analyse_statement(sql: str) -> dict:
         tgt = tree.this.this if isinstance(tree.this, exp.Schema) else tree.this
         if isinstance(tgt, exp.Table):
             target = table_name(tgt)
+    alias_target = None
+    if isinstance(tree, exp.Update) and target and "." not in target:
+        # Teradata: UPDATE m FROM SCHEMA.T m, ...  -> the target is the table behind alias m
+        for t in tree.find_all(exp.Table):
+            if (t.alias or "").upper() == target and t.args.get("db") is not None:
+                alias_target, target = target, table_name(t)
+                break
     ctes = {c.alias_or_name.upper() for c in tree.find_all(exp.CTE)}
     sources = set()
     for t in tree.find_all(exp.Table):
         name = table_name(t)
-        if name and name != target and name not in ctes:
+        if name and name != target and name != alias_target and name not in ctes:
             sources.add(name)
     if isinstance(tree, exp.Command):
         kind = " ".join(sql.split()[:2]).upper() if sql.upper().startswith("COLLECT") else sql.split()[0].upper()

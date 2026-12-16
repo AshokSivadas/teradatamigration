@@ -1,7 +1,7 @@
 {
   "object_id": "table:DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR",
   "source_refs": {
-    "teradata-informatica-repo": "HEAD@f571657"
+    "teradata-informatica-repo": "HEAD@10c3516"
   },
   "producer": {
     "id": "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq",
@@ -202,6 +202,8 @@
   "level": 3,
   "flags": [],
   "consumers": [
+    "proc:DM_MART.SP_BUILD_MEMBER_360",
+    "script:teradata-informatica-repo:bteq/route_revenue_daily.bteq",
     "external:airflow:dag_replicate_td_booking_item_member_attr"
   ],
   "upstream": [

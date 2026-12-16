@@ -1,0 +1,250 @@
+{
+  "object_id": "table:DM_MART.V_MEMBER_360_ACTIVE",
+  "source_refs": {
+    "teradata-informatica-repo": "HEAD@10c3516"
+  },
+  "producer": {
+    "id": "view:DM_MART.V_MEMBER_360_ACTIVE",
+    "type": "other",
+    "file": "ddl/loyalty_and_mart_tables.sql",
+    "repo": "teradata-informatica-repo",
+    "name": "DM_MART.V_MEMBER_360_ACTIVE",
+    "lines": 103,
+    "chain": [
+      "teradata-informatica-repo:ddl/loyalty_and_mart_tables.sql"
+    ]
+  },
+  "other_producers": [],
+  "statements": [],
+  "transformations": [],
+  "schedule": {
+    "job": null,
+    "waits": []
+  },
+  "reads": [
+    "table:DM_MART.MEMBER_360",
+    "table:DM_MART.MEMBER_SEGMENT"
+  ],
+  "writes": [
+    "table:DM_MART.V_MEMBER_360_ACTIVE"
+  ],
+  "runtime_edges": [],
+  "columns": {},
+  "source_columns": {
+    "DM_MART.MEMBER_360": {
+      "MEMBER_ID": {
+        "type": "VARCHAR(40)",
+        "casespecific": false
+      },
+      "FULL_NAME": {
+        "type": "VARCHAR(121)",
+        "casespecific": false
+      },
+      "COUNTRY_CODE": {
+        "type": "CHAR(2)",
+        "casespecific": false
+      },
+      "TENURE_YEARS": {
+        "type": "INT"
+      },
+      "CURRENT_TIER": {
+        "type": "CHAR(10)",
+        "casespecific": false
+      },
+      "TRIPS_12M": {
+        "type": "INT"
+      },
+      "REVENUE_12M": {
+        "type": "DECIMAL(14, 2)"
+      },
+      "POINTS_BALANCE": {
+        "type": "INT"
+      },
+      "LAST_FLIGHT_DATE": {
+        "type": "DATE"
+      },
+      "SNAPSHOT_DATE": {
+        "type": "DATE"
+      }
+    },
+    "DM_MART.MEMBER_SEGMENT": {
+      "MEMBER_ID": {
+        "type": "VARCHAR(40)",
+        "casespecific": false
+      },
+      "SEGMENT_CODE": {
+        "type": "VARCHAR(20)",
+        "casespecific": false
+      },
+      "VALUE_BAND": {
+        "type": "CHAR(1)",
+        "casespecific": false
+      },
+      "SNAPSHOT_DATE": {
+        "type": "DATE"
+      }
+    }
+  },
+  "pii": [],
+  "level": 7,
+  "flags": [
+    "no_consumer"
+  ],
+  "consumers": [],
+  "upstream": [
+    {
+      "node": "table:DM_MART.MEMBER_SEGMENT",
+      "level": 6,
+      "producers": [
+        "script:teradata-informatica-repo:bteq/member_segment.bteq"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:DM_MART.MEMBER_360",
+      "level": 5,
+      "producers": [
+        "proc:DM_MART.SP_BUILD_MEMBER_360"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:DM_LOYALTY.POINTS_BALANCE",
+      "level": 4,
+      "producers": [
+        "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR",
+      "level": 3,
+      "producers": [
+        "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:DM_LOYALTY.POINTS_LEDGER",
+      "level": 3,
+      "producers": [
+        "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+        "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER"
+      ],
+      "flags": [
+        "multiple_producers",
+        "incremental"
+      ]
+    },
+    {
+      "node": "table:ADS_DOMAIN.MEMBER",
+      "level": 2,
+      "producers": [
+        "proc:ADS_DOMAIN.SP_LOAD_MEMBER"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:ADS_DOMAIN.MEMBER_TIER_HIST",
+      "level": 2,
+      "producers": [
+        "proc:ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:DM_ORDER.BOOKING_ITEM",
+      "level": 2,
+      "producers": [
+        "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM"
+      ],
+      "flags": [
+        "dynamic_sql_in_producer"
+      ]
+    },
+    {
+      "node": "table:LANDING.BOOKING_CANCEL_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_BOOKING_ITEM"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:LANDING.BOOKING_ITEM_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_BOOKING_ITEM"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:LANDING.MEMBER_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_MEMBER"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:LANDING.MEMBER_TIER_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_MEMBER_TIER"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:LANDING.POINTS_TXN_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_POINTS_TXN"
+      ],
+      "flags": []
+    },
+    {
+      "node": "external:file:BOOKING_EXTRACT",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "external_source"
+      ]
+    },
+    {
+      "node": "external:oracle:LOYALTY.MEMBER",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "external_source"
+      ]
+    },
+    {
+      "node": "external:oracle:LOYALTY.MEMBER_TIER",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "external_source"
+      ]
+    },
+    {
+      "node": "external:oracle:LOYALTY.POINTS_TXN",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "external_source"
+      ]
+    },
+    {
+      "node": "table:REF.FX_RATE",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "no_producer_found"
+      ]
+    }
+  ],
+  "mapping": {
+    "table_context": [],
+    "columns": []
+  }
+}

@@ -1,7 +1,7 @@
 {
   "object_id": "table:LANDING.BOOKING_ITEM_RAW",
   "source_refs": {
-    "teradata-informatica-repo": "HEAD@f571657"
+    "teradata-informatica-repo": "HEAD@10c3516"
   },
   "producer": {
     "id": "infa:LANDING.m_LND_BOOKING_ITEM",

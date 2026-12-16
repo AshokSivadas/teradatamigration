@@ -1,0 +1,7 @@
+target_table,target_column,kind,sources,rule,steps,context,producer,repo,path,start,end
+DM_ARCHIVE.BOOKING_ITEM_2019,(table),context,,,,WHERE FLIGHT_DATE BETWEEN CAST('2019-01-01' AS DATE) AND CAST('2019-12-31' AS DATE),script:teradata-informatica-repo:bteq/legacy/archive_booking_2019.bteq,teradata-informatica-repo,bteq/legacy/archive_booking_2019.bteq,,
+DM_ARCHIVE.BOOKING_ITEM_2019,BOOKING_ITEM_ID,direct,DM_ORDER.BOOKING_ITEM.BOOKING_ITEM_ID,BOOKING_ITEM_ID,,,script:teradata-informatica-repo:bteq/legacy/archive_booking_2019.bteq,teradata-informatica-repo,bteq/legacy/archive_booking_2019.bteq,5,8
+DM_ARCHIVE.BOOKING_ITEM_2019,PNR,direct,DM_ORDER.BOOKING_ITEM.PNR,PNR,,,script:teradata-informatica-repo:bteq/legacy/archive_booking_2019.bteq,teradata-informatica-repo,bteq/legacy/archive_booking_2019.bteq,5,8
+DM_ARCHIVE.BOOKING_ITEM_2019,MEMBER_ID,direct,DM_ORDER.BOOKING_ITEM.MEMBER_ID,MEMBER_ID,,,script:teradata-informatica-repo:bteq/legacy/archive_booking_2019.bteq,teradata-informatica-repo,bteq/legacy/archive_booking_2019.bteq,5,8
+DM_ARCHIVE.BOOKING_ITEM_2019,FLIGHT_DATE,direct,DM_ORDER.BOOKING_ITEM.FLIGHT_DATE,FLIGHT_DATE,,,script:teradata-informatica-repo:bteq/legacy/archive_booking_2019.bteq,teradata-informatica-repo,bteq/legacy/archive_booking_2019.bteq,5,8
+DM_ARCHIVE.BOOKING_ITEM_2019,FARE_AMOUNT,direct,DM_ORDER.BOOKING_ITEM.FARE_AMOUNT,FARE_AMOUNT,,,script:teradata-informatica-repo:bteq/legacy/archive_booking_2019.bteq,teradata-informatica-repo,bteq/legacy/archive_booking_2019.bteq,5,8

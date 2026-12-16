@@ -1,0 +1,255 @@
+{
+  "object_id": "table:DM_ARCHIVE.BOOKING_ITEM_2019",
+  "source_refs": {
+    "teradata-informatica-repo": "HEAD@10c3516"
+  },
+  "producer": {
+    "id": "script:teradata-informatica-repo:bteq/legacy/archive_booking_2019.bteq",
+    "type": "bteq",
+    "file": "bteq/legacy/archive_booking_2019.bteq",
+    "repo": "teradata-informatica-repo",
+    "name": "archive_booking_2019.bteq",
+    "lines": 11,
+    "chain": [
+      "teradata-informatica-repo:bteq/legacy/archive_booking_2019.bteq"
+    ]
+  },
+  "other_producers": [],
+  "statements": [
+    {
+      "kind": "bteq_command",
+      "start": 1,
+      "end": 1
+    },
+    {
+      "kind": "sql",
+      "start": 5,
+      "end": 8,
+      "type": "INSERT",
+      "target": "DM_ARCHIVE.BOOKING_ITEM_2019",
+      "sources": [
+        "DM_ORDER.BOOKING_ITEM"
+      ]
+    },
+    {
+      "kind": "bteq_command",
+      "start": 10,
+      "end": 10
+    },
+    {
+      "kind": "bteq_command",
+      "start": 11,
+      "end": 11
+    }
+  ],
+  "transformations": [],
+  "schedule": {
+    "job": null,
+    "waits": []
+  },
+  "reads": [
+    "table:DM_ORDER.BOOKING_ITEM"
+  ],
+  "writes": [
+    "table:DM_ARCHIVE.BOOKING_ITEM_2019"
+  ],
+  "runtime_edges": [],
+  "columns": {
+    "BOOKING_ITEM_ID": {
+      "type": "VARCHAR(20)",
+      "casespecific": false
+    },
+    "PNR": {
+      "type": "CHAR(6)",
+      "casespecific": false
+    },
+    "MEMBER_ID": {
+      "type": "VARCHAR(40)",
+      "casespecific": false
+    },
+    "FLIGHT_DATE": {
+      "type": "DATE"
+    },
+    "FARE_AMOUNT": {
+      "type": "DECIMAL(12, 2)"
+    }
+  },
+  "source_columns": {
+    "DM_ORDER.BOOKING_ITEM": {
+      "BOOKING_ITEM_ID": {
+        "type": "VARCHAR(20)",
+        "casespecific": false
+      },
+      "PNR": {
+        "type": "CHAR(6)",
+        "casespecific": false
+      },
+      "MEMBER_ID": {
+        "type": "VARCHAR(40)",
+        "casespecific": false
+      },
+      "FLIGHT_DATE": {
+        "type": "DATE"
+      },
+      "ORIGIN": {
+        "type": "CHAR(3)",
+        "casespecific": false
+      },
+      "DESTINATION": {
+        "type": "CHAR(3)",
+        "casespecific": false
+      },
+      "CABIN": {
+        "type": "CHAR(1)",
+        "casespecific": false
+      },
+      "FARE_AMOUNT": {
+        "type": "DECIMAL(12, 2)"
+      },
+      "BOOKED_TS": {
+        "type": "TIMESTAMP(0)"
+      }
+    }
+  },
+  "pii": [
+    "MEMBER_ID",
+    "PNR"
+  ],
+  "level": 3,
+  "flags": [
+    "no_consumer",
+    "not_scheduled"
+  ],
+  "consumers": [],
+  "upstream": [
+    {
+      "node": "table:DM_ORDER.BOOKING_ITEM",
+      "level": 2,
+      "producers": [
+        "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM"
+      ],
+      "flags": [
+        "dynamic_sql_in_producer"
+      ]
+    },
+    {
+      "node": "table:LANDING.BOOKING_CANCEL_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_BOOKING_ITEM"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:LANDING.BOOKING_ITEM_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_BOOKING_ITEM"
+      ],
+      "flags": []
+    },
+    {
+      "node": "external:file:BOOKING_EXTRACT",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "external_source"
+      ]
+    },
+    {
+      "node": "table:REF.FX_RATE",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "no_producer_found"
+      ]
+    }
+  ],
+  "mapping": {
+    "table_context": [
+      "WHERE FLIGHT_DATE BETWEEN CAST('2019-01-01' AS DATE) AND CAST('2019-12-31' AS DATE)"
+    ],
+    "columns": [
+      {
+        "target_column": "BOOKING_ITEM_ID",
+        "sources": [
+          "DM_ORDER.BOOKING_ITEM.BOOKING_ITEM_ID"
+        ],
+        "rule": "BOOKING_ITEM_ID",
+        "kind": "direct",
+        "steps": [],
+        "context": [],
+        "start": 5,
+        "end": 8,
+        "target_table": "DM_ARCHIVE.BOOKING_ITEM_2019",
+        "producer": "script:teradata-informatica-repo:bteq/legacy/archive_booking_2019.bteq",
+        "repo": "teradata-informatica-repo",
+        "path": "bteq/legacy/archive_booking_2019.bteq"
+      },
+      {
+        "target_column": "PNR",
+        "sources": [
+          "DM_ORDER.BOOKING_ITEM.PNR"
+        ],
+        "rule": "PNR",
+        "kind": "direct",
+        "steps": [],
+        "context": [],
+        "start": 5,
+        "end": 8,
+        "target_table": "DM_ARCHIVE.BOOKING_ITEM_2019",
+        "producer": "script:teradata-informatica-repo:bteq/legacy/archive_booking_2019.bteq",
+        "repo": "teradata-informatica-repo",
+        "path": "bteq/legacy/archive_booking_2019.bteq"
+      },
+      {
+        "target_column": "MEMBER_ID",
+        "sources": [
+          "DM_ORDER.BOOKING_ITEM.MEMBER_ID"
+        ],
+        "rule": "MEMBER_ID",
+        "kind": "direct",
+        "steps": [],
+        "context": [],
+        "start": 5,
+        "end": 8,
+        "target_table": "DM_ARCHIVE.BOOKING_ITEM_2019",
+        "producer": "script:teradata-informatica-repo:bteq/legacy/archive_booking_2019.bteq",
+        "repo": "teradata-informatica-repo",
+        "path": "bteq/legacy/archive_booking_2019.bteq"
+      },
+      {
+        "target_column": "FLIGHT_DATE",
+        "sources": [
+          "DM_ORDER.BOOKING_ITEM.FLIGHT_DATE"
+        ],
+        "rule": "FLIGHT_DATE",
+        "kind": "direct",
+        "steps": [],
+        "context": [],
+        "start": 5,
+        "end": 8,
+        "target_table": "DM_ARCHIVE.BOOKING_ITEM_2019",
+        "producer": "script:teradata-informatica-repo:bteq/legacy/archive_booking_2019.bteq",
+        "repo": "teradata-informatica-repo",
+        "path": "bteq/legacy/archive_booking_2019.bteq"
+      },
+      {
+        "target_column": "FARE_AMOUNT",
+        "sources": [
+          "DM_ORDER.BOOKING_ITEM.FARE_AMOUNT"
+        ],
+        "rule": "FARE_AMOUNT",
+        "kind": "direct",
+        "steps": [],
+        "context": [],
+        "start": 5,
+        "end": 8,
+        "target_table": "DM_ARCHIVE.BOOKING_ITEM_2019",
+        "producer": "script:teradata-informatica-repo:bteq/legacy/archive_booking_2019.bteq",
+        "repo": "teradata-informatica-repo",
+        "path": "bteq/legacy/archive_booking_2019.bteq"
+      }
+    ]
+  }
+}

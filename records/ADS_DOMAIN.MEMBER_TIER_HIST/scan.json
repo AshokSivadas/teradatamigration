@@ -1,7 +1,7 @@
 {
   "object_id": "table:ADS_DOMAIN.MEMBER_TIER_HIST",
   "source_refs": {
-    "teradata-informatica-repo": "HEAD@f571657"
+    "teradata-informatica-repo": "HEAD@10c3516"
   },
   "producer": {
     "id": "proc:ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST",
@@ -106,6 +106,7 @@
   "level": 2,
   "flags": [],
   "consumers": [
+    "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
     "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq"
   ],
   "upstream": [

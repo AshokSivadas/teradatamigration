@@ -25,14 +25,21 @@ def test_sample_estate_levels_producers_and_flags(tmp_path):
     t = r["tables"]
     assert {k: v["level"] for k, v in t.items() if k.startswith("table:") and v["producers"]} == {
         "table:LANDING.BOOKING_ITEM_RAW": 1, "table:LANDING.BOOKING_CANCEL_RAW": 1,
-        "table:LANDING.MEMBER_TIER_RAW": 1, "table:DM_ORDER.BOOKING_ITEM": 2,
-        "table:ADS_DOMAIN.MEMBER_TIER_HIST": 2, "table:ETL_CTRL.DQ_REJECT": 2,
-        "table:ETL_CTRL.JOB_RUN_LOG": 2, "table:DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR": 3}
+        "table:LANDING.MEMBER_TIER_RAW": 1, "table:LANDING.MEMBER_RAW": 1, "table:LANDING.POINTS_TXN_RAW": 1,
+        "table:DM_ORDER.BOOKING_ITEM": 2, "table:ADS_DOMAIN.MEMBER_TIER_HIST": 2, "table:ADS_DOMAIN.MEMBER": 2,
+        "table:ETL_CTRL.DQ_REJECT": 2, "table:DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR": 3,
+        "table:DM_LOYALTY.POINTS_LEDGER": 3, "table:DM_ARCHIVE.BOOKING_ITEM_2019": 3,
+        "table:DM_LOYALTY.POINTS_BALANCE": 4, "table:DM_MART.ROUTE_REVENUE_DAILY": 4,
+        "table:DM_MART.MEMBER_360": 5, "table:ETL_CTRL.JOB_RUN_LOG": 5, "table:DM_MART.MEMBER_SEGMENT": 6,
+        "table:DM_MART.V_MEMBER_360_ACTIVE": 7}
     assert t["table:REF.FX_RATE"]["flags"] == ["no_producer_found"]
     assert t["external:oracle:LOYALTY.MEMBER_TIER"]["flags"] == ["external_source"]
     assert "control_table" in t["table:ETL_CTRL.JOB_RUN_LOG"]["flags"]
     assert "dynamic_sql_in_producer" in t["table:DM_ORDER.BOOKING_ITEM"]["flags"]
-    assert not any("not_scheduled" in v["flags"] for v in t.values())
+    assert [k for k, v in t.items() if "not_scheduled" in v["flags"]] == ["table:DM_ARCHIVE.BOOKING_ITEM_2019"]
+    assert "multiple_producers" in t["table:DM_LOYALTY.POINTS_LEDGER"]["flags"]
+    assert "no_ddl" not in t["table:DM_MART.V_MEMBER_360_ACTIVE"]["flags"]          # a view has no table DDL
+    assert "table:M" not in t                                                        # UPDATE m FROM ... m
     assert sum(f.get("unparsed", 0) for f in r["files"]) == 0
     assert not any(f["kind"] == "seed" and f.get("objects") for f in r["files"])   # seed rows are not producers
     assert "ETL_CTRL.JOB_RUN_LOG" not in r["records"]                              # control tables get no record
@@ -57,6 +64,17 @@ def test_records_carry_chain_reads_and_upstream(tmp_path):
     assert {u["node"] for u in top["upstream"] if u["level"] == 0} == {
         "external:file:BOOKING_EXTRACT", "external:oracle:LOYALTY.MEMBER_TIER", "table:REF.FX_RATE"}
     assert top["runtime_edges"][0]["to"] == "airflow:dag_replicate_td_booking_item_member_attr"
+
+
+def test_shared_scripts_resolved_from_job_arguments(tmp_path):
+    recs = _scan(tmp_path, {"src": {"path": str(SAMPLE)}})["records"]
+    seg = recs["DM_MART.MEMBER_SEGMENT"]                 # run_mart_script.sh member_segment -> bteq/${NAME}.bteq
+    assert [c.split(":", 1)[1] for c in seg["producer"]["chain"]] == ["azkaban/member_segment.job",
+                                                                     "bteq/member_segment.bteq"]
+    assert seg["runtime_edges"][0]["to"] == "airflow:dag_bi_extract_member_segment"
+    m360 = recs["DM_MART.MEMBER_360"]                    # run_bteq.sh bteq/call_sp_build_member_360.bteq
+    assert m360["producer"]["chain"][-1].endswith("procedures/DM_MART.SP_BUILD_MEMBER_360.sql")
+    assert m360["schedule"]["waits"] == ["booking_item_member_attr", "sp_load_points_ledger", "sp_accrue_flight_points"]
 
 
 def test_unreadable_sql_is_reported_not_fatal():

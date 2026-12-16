@@ -1,7 +1,7 @@
 {
   "object_id": "table:DM_ORDER.BOOKING_ITEM",
   "source_refs": {
-    "teradata-informatica-repo": "HEAD@f571657"
+    "teradata-informatica-repo": "HEAD@10c3516"
   },
   "producer": {
     "id": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM",
@@ -342,7 +342,9 @@
     "dynamic_sql_in_producer"
   ],
   "consumers": [
-    "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq"
+    "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+    "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq",
+    "script:teradata-informatica-repo:bteq/legacy/archive_booking_2019.bteq"
   ],
   "upstream": [
     {

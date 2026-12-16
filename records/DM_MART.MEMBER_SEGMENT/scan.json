@@ -1,0 +1,369 @@
+{
+  "object_id": "table:DM_MART.MEMBER_SEGMENT",
+  "source_refs": {
+    "teradata-informatica-repo": "HEAD@10c3516"
+  },
+  "producer": {
+    "id": "script:teradata-informatica-repo:bteq/member_segment.bteq",
+    "type": "bteq",
+    "file": "bteq/member_segment.bteq",
+    "repo": "teradata-informatica-repo",
+    "name": "member_segment.bteq",
+    "lines": 34,
+    "chain": [
+      "teradata-informatica-repo:azkaban/member_segment.job",
+      "teradata-informatica-repo:bteq/member_segment.bteq"
+    ]
+  },
+  "other_producers": [],
+  "statements": [
+    {
+      "kind": "bteq_command",
+      "start": 1,
+      "end": 1
+    },
+    {
+      "kind": "bteq_command",
+      "start": 2,
+      "end": 2
+    },
+    {
+      "kind": "sql",
+      "start": 6,
+      "end": 6,
+      "type": "DELETE",
+      "target": "DM_MART.MEMBER_SEGMENT",
+      "sources": []
+    },
+    {
+      "kind": "bteq_command",
+      "start": 7,
+      "end": 7
+    },
+    {
+      "kind": "sql",
+      "start": 9,
+      "end": 30,
+      "type": "INSERT",
+      "target": "DM_MART.MEMBER_SEGMENT",
+      "sources": [
+        "DM_MART.MEMBER_360"
+      ]
+    },
+    {
+      "kind": "bteq_command",
+      "start": 31,
+      "end": 31
+    },
+    {
+      "kind": "bteq_command",
+      "start": 33,
+      "end": 33
+    },
+    {
+      "kind": "bteq_command",
+      "start": 34,
+      "end": 34
+    }
+  ],
+  "transformations": [],
+  "schedule": {
+    "job": "member_segment",
+    "waits": [
+      "sp_build_member_360"
+    ]
+  },
+  "reads": [
+    "table:DM_MART.MEMBER_360"
+  ],
+  "writes": [
+    "table:DM_MART.MEMBER_SEGMENT"
+  ],
+  "runtime_edges": [
+    {
+      "via": "teradata-informatica-repo:azkaban/member_segment.job",
+      "to": "airflow:dag_bi_extract_member_segment"
+    }
+  ],
+  "columns": {
+    "MEMBER_ID": {
+      "type": "VARCHAR(40)",
+      "casespecific": false
+    },
+    "SEGMENT_CODE": {
+      "type": "VARCHAR(20)",
+      "casespecific": false
+    },
+    "VALUE_BAND": {
+      "type": "CHAR(1)",
+      "casespecific": false
+    },
+    "SNAPSHOT_DATE": {
+      "type": "DATE"
+    }
+  },
+  "source_columns": {
+    "DM_MART.MEMBER_360": {
+      "MEMBER_ID": {
+        "type": "VARCHAR(40)",
+        "casespecific": false
+      },
+      "FULL_NAME": {
+        "type": "VARCHAR(121)",
+        "casespecific": false
+      },
+      "COUNTRY_CODE": {
+        "type": "CHAR(2)",
+        "casespecific": false
+      },
+      "TENURE_YEARS": {
+        "type": "INT"
+      },
+      "CURRENT_TIER": {
+        "type": "CHAR(10)",
+        "casespecific": false
+      },
+      "TRIPS_12M": {
+        "type": "INT"
+      },
+      "REVENUE_12M": {
+        "type": "DECIMAL(14, 2)"
+      },
+      "POINTS_BALANCE": {
+        "type": "INT"
+      },
+      "LAST_FLIGHT_DATE": {
+        "type": "DATE"
+      },
+      "SNAPSHOT_DATE": {
+        "type": "DATE"
+      }
+    }
+  },
+  "pii": [
+    "MEMBER_ID"
+  ],
+  "level": 6,
+  "flags": [],
+  "consumers": [
+    "view:DM_MART.V_MEMBER_360_ACTIVE",
+    "external:airflow:dag_bi_extract_member_segment"
+  ],
+  "upstream": [
+    {
+      "node": "table:DM_MART.MEMBER_360",
+      "level": 5,
+      "producers": [
+        "proc:DM_MART.SP_BUILD_MEMBER_360"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:DM_LOYALTY.POINTS_BALANCE",
+      "level": 4,
+      "producers": [
+        "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR",
+      "level": 3,
+      "producers": [
+        "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:DM_LOYALTY.POINTS_LEDGER",
+      "level": 3,
+      "producers": [
+        "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+        "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER"
+      ],
+      "flags": [
+        "multiple_producers",
+        "incremental"
+      ]
+    },
+    {
+      "node": "table:ADS_DOMAIN.MEMBER",
+      "level": 2,
+      "producers": [
+        "proc:ADS_DOMAIN.SP_LOAD_MEMBER"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:ADS_DOMAIN.MEMBER_TIER_HIST",
+      "level": 2,
+      "producers": [
+        "proc:ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:DM_ORDER.BOOKING_ITEM",
+      "level": 2,
+      "producers": [
+        "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM"
+      ],
+      "flags": [
+        "dynamic_sql_in_producer"
+      ]
+    },
+    {
+      "node": "table:LANDING.BOOKING_CANCEL_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_BOOKING_ITEM"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:LANDING.BOOKING_ITEM_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_BOOKING_ITEM"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:LANDING.MEMBER_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_MEMBER"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:LANDING.MEMBER_TIER_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_MEMBER_TIER"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:LANDING.POINTS_TXN_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_POINTS_TXN"
+      ],
+      "flags": []
+    },
+    {
+      "node": "external:file:BOOKING_EXTRACT",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "external_source"
+      ]
+    },
+    {
+      "node": "external:oracle:LOYALTY.MEMBER",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "external_source"
+      ]
+    },
+    {
+      "node": "external:oracle:LOYALTY.MEMBER_TIER",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "external_source"
+      ]
+    },
+    {
+      "node": "external:oracle:LOYALTY.POINTS_TXN",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "external_source"
+      ]
+    },
+    {
+      "node": "table:REF.FX_RATE",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "no_producer_found"
+      ]
+    }
+  ],
+  "mapping": {
+    "table_context": [
+      "DELETE at lines 6-6"
+    ],
+    "columns": [
+      {
+        "target_column": "MEMBER_ID",
+        "sources": [
+          "DM_MART.MEMBER_360.MEMBER_ID"
+        ],
+        "rule": "m.MEMBER_ID",
+        "kind": "direct",
+        "steps": [],
+        "context": [],
+        "start": 9,
+        "end": 30,
+        "target_table": "DM_MART.MEMBER_SEGMENT",
+        "producer": "script:teradata-informatica-repo:bteq/member_segment.bteq",
+        "repo": "teradata-informatica-repo",
+        "path": "bteq/member_segment.bteq"
+      },
+      {
+        "target_column": "SEGMENT_CODE",
+        "sources": [
+          "DM_MART.MEMBER_360.TRIPS_12M",
+          "DM_MART.MEMBER_360.CURRENT_TIER",
+          "DM_MART.MEMBER_360.POINTS_BALANCE"
+        ],
+        "rule": "CASE WHEN m.TRIPS_12M = 0 AND m.POINTS_BALANCE > 0 THEN 'DORMANT_SAVER' WHEN m.TRIPS_12M = 0 THEN 'DORMANT' WHEN m.TRIPS_12M >= 12 THEN 'FREQUENT' WHEN m.CURRENT_TIER IN ('GOLD', 'PLATINUM') THEN 'PREMIUM' ELSE 'REGULAR' END",
+        "kind": "derived",
+        "steps": [],
+        "context": [],
+        "start": 9,
+        "end": 30,
+        "target_table": "DM_MART.MEMBER_SEGMENT",
+        "producer": "script:teradata-informatica-repo:bteq/member_segment.bteq",
+        "repo": "teradata-informatica-repo",
+        "path": "bteq/member_segment.bteq"
+      },
+      {
+        "target_column": "VALUE_BAND",
+        "sources": [
+          "DM_MART.MEMBER_360.REVENUE_12M"
+        ],
+        "rule": "CASE WHEN m.REVENUE_12M >= 5000 THEN 'A' WHEN m.REVENUE_12M >= 1000 THEN 'B' ELSE 'C' END",
+        "kind": "derived",
+        "steps": [],
+        "context": [],
+        "start": 9,
+        "end": 30,
+        "target_table": "DM_MART.MEMBER_SEGMENT",
+        "producer": "script:teradata-informatica-repo:bteq/member_segment.bteq",
+        "repo": "teradata-informatica-repo",
+        "path": "bteq/member_segment.bteq"
+      },
+      {
+        "target_column": "SNAPSHOT_DATE",
+        "sources": [
+          "DM_MART.MEMBER_360.SNAPSHOT_DATE"
+        ],
+        "rule": "m.SNAPSHOT_DATE",
+        "kind": "direct",
+        "steps": [],
+        "context": [],
+        "start": 9,
+        "end": 30,
+        "target_table": "DM_MART.MEMBER_SEGMENT",
+        "producer": "script:teradata-informatica-repo:bteq/member_segment.bteq",
+        "repo": "teradata-informatica-repo",
+        "path": "bteq/member_segment.bteq"
+      }
+    ]
+  }
+}

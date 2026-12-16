@@ -1,0 +1,2 @@
+type=command
+command=sh scripts/run_infa_workflow.sh LANDING wf_LND_LOYALTY_DAILY

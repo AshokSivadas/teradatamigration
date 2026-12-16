@@ -1,0 +1,3 @@
+type=command
+command=sh scripts/run_mart_script.sh member_segment
+dependencies=sp_build_member_360

@@ -26,8 +26,9 @@ from ..hashing import hash_json
 from .code import is_procedure, parse_procedure, parse_script
 from .ddl import apply_columns_csv, parse_ddl_text
 from .informatica import is_powercenter, parse_powercenter
-from .mapping import finish_rows, map_code
-from .orchestration import parse_job, parse_shell
+from . import lineage
+from .mapping import combine, map_code
+from .orchestration import parse_job, parse_shell, substitute
 from .sql import split_statements, analyse_statement
 
 PII_PATTERNS = re.compile(r"(MEMBER_ID|MEMBER_NO|PNR|EMAIL|PHONE|MOBILE|PASSPORT|FIRST_NAME|LAST_NAME|FULL_NAME|DOB|BIRTH)", re.I)
@@ -213,6 +214,8 @@ def build_graph(objects: dict, overrides: dict) -> list[dict]:
             return
         seen.add(sh["id"])
         for b in sh["bteq"]:
+            if "$" in b:                      # filled per job from its arguments, see below
+                continue
             sid = find_file(sh["repo"], b, scripts)
             if sid:
                 edge(sh["id"], sid, "calls", sh, 1, sh["lines"])
@@ -220,7 +223,8 @@ def build_graph(objects: dict, overrides: dict) -> list[dict]:
             if wf in workflows:
                 edge(sh["id"], workflows[wf], "calls", sh, 1, sh["lines"])
         for d in sh["dags"]:
-            edge(sh["id"], f"external:airflow:{d}", "triggers", sh, 1, sh["lines"])
+            if "$" not in d:
+                edge(sh["id"], f"external:airflow:{d}", "triggers", sh, 1, sh["lines"])
         for s2 in sh["scripts"]:
             child = find_file(sh["repo"], s2, shells)
             if child:
@@ -238,6 +242,18 @@ def build_graph(objects: dict, overrides: dict) -> list[dict]:
                     for a in j["args"]:
                         if a in workflows:
                             edge(j["id"], workflows[a], "calls", j, 1, j["lines"], via=sh["path"])
+                # shared scripts that take the BTEQ file or DAG name from the job's arguments
+                for b in sh["bteq"]:
+                    if "$" in b:
+                        filled = substitute(b, j["args"], sh["assign"])
+                        sid = find_file(j["repo"], filled, scripts) if filled else None
+                        if sid:
+                            edge(j["id"], sid, "calls", j, 1, j["lines"], via=sh["path"])
+                for d in sh["dags"]:
+                    if "$" in d:
+                        filled = substitute(d, j["args"], sh["assign"])
+                        if filled:
+                            edge(j["id"], f"external:airflow:{filled}", "triggers", j, 1, j["lines"], via=sh["path"])
         for b in j["inline"]["bteq"]:
             sid = find_file(j["repo"], b, scripts)
             if sid:
@@ -375,7 +391,8 @@ def resolve_tables(objects: dict, edges: list[dict], ddl: dict, overrides: dict,
                 flags.append("control_table")
         if prods and not cons and not replicas.get(t) and "control_table" not in flags:
             flags.append("no_consumer")
-        if t.startswith("table:") and t.removeprefix("table:") not in ddl:
+        if t.startswith("table:") and t.removeprefix("table:") not in ddl \
+                and not any(objects.get(p, {}).get("kind") == "view" for p in prods):
             flags.append("no_ddl")
         if len(comps[comp_of[t]]) > 1:
             flags.append("cycle")
@@ -425,18 +442,19 @@ def _chain(objects: dict, edges: list[dict], code_id: str) -> tuple[list[str], d
 _MAP_CACHE: dict[str, dict] = {}
 
 
-def column_mapping(obj: dict, table: str, ddl: dict) -> dict:
-    """{"table_context": [...], "columns": [rows]} for one table written by one producer."""
+def _mapped(obj: dict, table: str, ddl: dict) -> dict | None:
     if obj["kind"] in ("bteq", "sql_script", "stored_procedure"):
         if obj["id"] not in _MAP_CACHE:
             _MAP_CACHE[obj["id"]] = map_code(obj, ddl)
-        mapped = _MAP_CACHE[obj["id"]].get(table)
-    elif obj["kind"] == "infa_mapping":
-        mapped = (obj.get("column_mapping") or {}).get(table)
-    else:
-        mapped = None
-    return {"table_context": list((mapped or {}).get("context", [])),
-            "columns": finish_rows(table, mapped, ddl.get(table, {}), obj)}
+        return _MAP_CACHE[obj["id"]].get(table) or {"cols": {}, "context": []}
+    if obj["kind"] == "infa_mapping":
+        return (obj.get("column_mapping") or {}).get(table) or {"cols": {}, "context": []}
+    return None                                          # view, manual: no code to map
+
+
+def column_mapping(producers: list[dict], table: str, ddl: dict) -> dict:
+    """{"table_context": [...], "columns": [rows]} for one table, from every producer that writes it."""
+    return combine(table, [(p, _mapped(p, table, ddl)) for p in producers], ddl.get(table, {}))
 
 
 MAPPING_FIELDS = ["target_table", "target_column", "kind", "sources", "rule", "steps", "context",
@@ -444,6 +462,7 @@ MAPPING_FIELDS = ["target_table", "target_column", "kind", "sources", "rule", "s
 
 
 def mapping_rows_for_csv(m: dict, table: str, producer: dict) -> list[dict]:
+    """Rows for mapping.csv; the (table) row comes first."""
     out = []
     if m["table_context"]:
         out.append({"target_table": table, "target_column": "(table)", "kind": "context", "sources": "",
@@ -511,7 +530,7 @@ def make_record(t: str, info: dict, tables: dict, objects: dict, edges: list[dic
         "flags": info["flags"],
         "consumers": info["consumers"] + info["replicated_by"],
         "upstream": upstream,
-        "mapping": column_mapping(main, name, ddl),
+        "mapping": column_mapping([objects[p] for p in prods], name, ddl),
     }
     kinds = {r["kind"] for r in rec["mapping"]["columns"]}
     for kind, flag in (("unresolved", "mapping_unresolved"), ("not_loaded", "columns_not_loaded")):
@@ -584,6 +603,7 @@ def run(cfg: dict, base: Path, estate_dir: Path, records_dir: Path,
         if t.startswith("table:") and info["producers"] and "control_table" not in info["flags"]:
             records[t.removeprefix("table:")] = make_record(t, info, tables, objects, edges, ddl, commits, usage)
     new_hashes = {t: record_hash(r) for t, r in records.items()}
+    col_lineage = lineage.build(records, tables)
 
     graph = {
         "repos": commits,
@@ -633,6 +653,18 @@ def run(cfg: dict, base: Path, estate_dir: Path, records_dir: Path,
             w = csv.DictWriter(f, fieldnames=MAPPING_FIELDS)
             w.writeheader()
             w.writerows(all_rows)
+        all_lin = []
+        for t, rows in col_lineage.items():
+            all_lin += rows
+            with (records_dir / t / "column_lineage.csv").open("w", newline="", encoding="utf-8") as f:
+                w = csv.DictWriter(f, fieldnames=lineage.FIELDS)
+                w.writeheader()
+                w.writerows(rows)
+        with (estate_dir / "column_lineage.csv").open("w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=lineage.FIELDS)
+            w.writeheader()
+            w.writerows(all_lin)
 
     return {"files": files, "objects": objects, "edges": edges, "tables": tables, "records": records,
+            "column_lineage": col_lineage,
             "diff": d, "commits": commits, "hashes": new_hashes}

@@ -1,7 +1,7 @@
 {
   "object_id": "table:ETL_CTRL.DQ_REJECT",
   "source_refs": {
-    "teradata-informatica-repo": "HEAD@f571657"
+    "teradata-informatica-repo": "HEAD@10c3516"
   },
   "producer": {
     "id": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM",

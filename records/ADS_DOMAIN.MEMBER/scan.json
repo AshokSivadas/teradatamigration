@@ -1,0 +1,342 @@
+{
+  "object_id": "table:ADS_DOMAIN.MEMBER",
+  "source_refs": {
+    "teradata-informatica-repo": "HEAD@10c3516"
+  },
+  "producer": {
+    "id": "proc:ADS_DOMAIN.SP_LOAD_MEMBER",
+    "type": "stored_procedure",
+    "file": "procedures/ADS_DOMAIN.SP_LOAD_MEMBER.sql",
+    "repo": "teradata-informatica-repo",
+    "name": "ADS_DOMAIN.SP_LOAD_MEMBER",
+    "lines": 93,
+    "chain": [
+      "teradata-informatica-repo:azkaban/sp_load_member.job",
+      "teradata-informatica-repo:bteq/call_sp_load_member.bteq",
+      "teradata-informatica-repo:procedures/ADS_DOMAIN.SP_LOAD_MEMBER.sql"
+    ]
+  },
+  "other_producers": [],
+  "statements": [
+    {
+      "kind": "sql",
+      "start": 25,
+      "end": 29,
+      "type": "INSERT_VALUES",
+      "target": "ETL_CTRL.JOB_RUN_LOG",
+      "sources": []
+    },
+    {
+      "kind": "sql",
+      "start": 33,
+      "end": 46,
+      "type": "CREATE_TABLE",
+      "target": "VT_MEMBER",
+      "sources": [
+        "LANDING.MEMBER_RAW"
+      ]
+    },
+    {
+      "kind": "sql",
+      "start": 49,
+      "end": 58,
+      "type": "UPDATE",
+      "target": "ADS_DOMAIN.MEMBER",
+      "sources": [
+        "VT_MEMBER"
+      ]
+    },
+    {
+      "kind": "sql",
+      "start": 63,
+      "end": 81,
+      "type": "INSERT",
+      "target": "ADS_DOMAIN.MEMBER",
+      "sources": [
+        "VT_MEMBER"
+      ]
+    },
+    {
+      "kind": "sql",
+      "start": 88,
+      "end": 92,
+      "type": "INSERT_VALUES",
+      "target": "ETL_CTRL.JOB_RUN_LOG",
+      "sources": []
+    }
+  ],
+  "transformations": [],
+  "schedule": {
+    "job": "sp_load_member",
+    "waits": [
+      "infa_wf_lnd_loyalty_daily"
+    ]
+  },
+  "reads": [
+    "table:LANDING.MEMBER_RAW"
+  ],
+  "writes": [
+    "table:ADS_DOMAIN.MEMBER"
+  ],
+  "runtime_edges": [],
+  "columns": {
+    "MEMBER_ID": {
+      "type": "VARCHAR(40)",
+      "casespecific": false
+    },
+    "FULL_NAME": {
+      "type": "VARCHAR(121)",
+      "casespecific": false
+    },
+    "EMAIL": {
+      "type": "VARCHAR(120)",
+      "casespecific": false
+    },
+    "COUNTRY_CODE": {
+      "type": "CHAR(2)",
+      "casespecific": false
+    },
+    "JOIN_DATE": {
+      "type": "DATE"
+    },
+    "IS_ACTIVE": {
+      "type": "CHAR(1)",
+      "casespecific": false
+    },
+    "VALID_FROM": {
+      "type": "DATE"
+    },
+    "VALID_TO": {
+      "type": "DATE"
+    },
+    "IS_CURRENT": {
+      "type": "CHAR(1)",
+      "casespecific": false
+    }
+  },
+  "source_columns": {
+    "LANDING.MEMBER_RAW": {
+      "MEMBER_ID": {
+        "type": "VARCHAR(40)",
+        "casespecific": false
+      },
+      "FIRST_NAME": {
+        "type": "VARCHAR(60)",
+        "casespecific": false
+      },
+      "LAST_NAME": {
+        "type": "VARCHAR(60)",
+        "casespecific": false
+      },
+      "EMAIL": {
+        "type": "VARCHAR(120)",
+        "casespecific": false
+      },
+      "COUNTRY_CODE": {
+        "type": "CHAR(2)",
+        "casespecific": false
+      },
+      "JOIN_DATE": {
+        "type": "DATE"
+      },
+      "MEMBER_STATUS": {
+        "type": "CHAR(1)",
+        "casespecific": false
+      },
+      "BATCH_ID": {
+        "type": "INT"
+      },
+      "LOAD_TS": {
+        "type": "TIMESTAMP(0)"
+      }
+    }
+  },
+  "pii": [
+    "EMAIL",
+    "FULL_NAME",
+    "MEMBER_ID"
+  ],
+  "level": 2,
+  "flags": [],
+  "consumers": [
+    "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+    "proc:DM_MART.SP_BUILD_MEMBER_360"
+  ],
+  "upstream": [
+    {
+      "node": "table:LANDING.MEMBER_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_MEMBER"
+      ],
+      "flags": []
+    },
+    {
+      "node": "external:oracle:LOYALTY.MEMBER",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "external_source"
+      ]
+    }
+  ],
+  "mapping": {
+    "table_context": [
+      "WHERE m.MEMBER_ID = v.MEMBER_ID AND m.IS_CURRENT = 'Y' AND (m.FULL_NAME <> v.FULL_NAME OR m.EMAIL <> v.EMAIL OR m.COUNTRY_CODE <> v.COUNTRY_CODE OR m.IS_ACTIVE <> v.IS_ACTIVE)",
+      "VT_MEMBER: WHERE r.BATCH_ID = P_BATCH_ID",
+      "VT_MEMBER: QUALIFY ROW_NUMBER() OVER (PARTITION BY r.MEMBER_ID ORDER BY r.LOAD_TS DESC) = 1",
+      "WHERE NOT EXISTS(SELECT 1 FROM ADS_DOMAIN.MEMBER AS m WHERE m.MEMBER_ID = v.MEMBER_ID AND m.IS_CURRENT = 'Y')"
+    ],
+    "columns": [
+      {
+        "target_column": "MEMBER_ID",
+        "sources": [
+          "LANDING.MEMBER_RAW.MEMBER_ID"
+        ],
+        "rule": "v.MEMBER_ID",
+        "kind": "direct",
+        "steps": [],
+        "context": [],
+        "start": 63,
+        "end": 81,
+        "target_table": "ADS_DOMAIN.MEMBER",
+        "producer": "proc:ADS_DOMAIN.SP_LOAD_MEMBER",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/ADS_DOMAIN.SP_LOAD_MEMBER.sql"
+      },
+      {
+        "target_column": "FULL_NAME",
+        "sources": [
+          "LANDING.MEMBER_RAW.LAST_NAME",
+          "LANDING.MEMBER_RAW.FIRST_NAME"
+        ],
+        "rule": "TRIM(r.FIRST_NAME) || ' ' || TRIM(r.LAST_NAME)",
+        "kind": "derived",
+        "steps": [
+          "via VT_MEMBER.FULL_NAME"
+        ],
+        "context": [],
+        "start": 63,
+        "end": 81,
+        "target_table": "ADS_DOMAIN.MEMBER",
+        "producer": "proc:ADS_DOMAIN.SP_LOAD_MEMBER",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/ADS_DOMAIN.SP_LOAD_MEMBER.sql"
+      },
+      {
+        "target_column": "EMAIL",
+        "sources": [
+          "LANDING.MEMBER_RAW.EMAIL"
+        ],
+        "rule": "LOWER(TRIM(r.EMAIL))",
+        "kind": "derived",
+        "steps": [
+          "via VT_MEMBER.EMAIL"
+        ],
+        "context": [],
+        "start": 63,
+        "end": 81,
+        "target_table": "ADS_DOMAIN.MEMBER",
+        "producer": "proc:ADS_DOMAIN.SP_LOAD_MEMBER",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/ADS_DOMAIN.SP_LOAD_MEMBER.sql"
+      },
+      {
+        "target_column": "COUNTRY_CODE",
+        "sources": [
+          "LANDING.MEMBER_RAW.COUNTRY_CODE"
+        ],
+        "rule": "v.COUNTRY_CODE",
+        "kind": "direct",
+        "steps": [],
+        "context": [],
+        "start": 63,
+        "end": 81,
+        "target_table": "ADS_DOMAIN.MEMBER",
+        "producer": "proc:ADS_DOMAIN.SP_LOAD_MEMBER",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/ADS_DOMAIN.SP_LOAD_MEMBER.sql"
+      },
+      {
+        "target_column": "JOIN_DATE",
+        "sources": [
+          "LANDING.MEMBER_RAW.JOIN_DATE"
+        ],
+        "rule": "v.JOIN_DATE",
+        "kind": "direct",
+        "steps": [],
+        "context": [],
+        "start": 63,
+        "end": 81,
+        "target_table": "ADS_DOMAIN.MEMBER",
+        "producer": "proc:ADS_DOMAIN.SP_LOAD_MEMBER",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/ADS_DOMAIN.SP_LOAD_MEMBER.sql"
+      },
+      {
+        "target_column": "IS_ACTIVE",
+        "sources": [
+          "LANDING.MEMBER_RAW.MEMBER_STATUS"
+        ],
+        "rule": "CASE WHEN r.MEMBER_STATUS = 'A' THEN 'Y' ELSE 'N' END",
+        "kind": "derived",
+        "steps": [
+          "via VT_MEMBER.IS_ACTIVE"
+        ],
+        "context": [],
+        "start": 63,
+        "end": 81,
+        "target_table": "ADS_DOMAIN.MEMBER",
+        "producer": "proc:ADS_DOMAIN.SP_LOAD_MEMBER",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/ADS_DOMAIN.SP_LOAD_MEMBER.sql"
+      },
+      {
+        "target_column": "VALID_FROM",
+        "sources": [],
+        "rule": "P_RUN_DATE",
+        "kind": "system",
+        "steps": [],
+        "context": [],
+        "start": 63,
+        "end": 81,
+        "target_table": "ADS_DOMAIN.MEMBER",
+        "producer": "proc:ADS_DOMAIN.SP_LOAD_MEMBER",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/ADS_DOMAIN.SP_LOAD_MEMBER.sql"
+      },
+      {
+        "target_column": "VALID_TO",
+        "sources": [],
+        "rule": "CAST('9999-12-31' AS DATE)",
+        "kind": "system",
+        "steps": [
+          "also set by UPDATE at lines 49-58: P_RUN_DATE - 1"
+        ],
+        "context": [],
+        "start": 63,
+        "end": 81,
+        "target_table": "ADS_DOMAIN.MEMBER",
+        "producer": "proc:ADS_DOMAIN.SP_LOAD_MEMBER",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/ADS_DOMAIN.SP_LOAD_MEMBER.sql"
+      },
+      {
+        "target_column": "IS_CURRENT",
+        "sources": [],
+        "rule": "'Y'",
+        "kind": "system",
+        "steps": [
+          "also set by UPDATE at lines 49-58: 'N'"
+        ],
+        "context": [],
+        "start": 63,
+        "end": 81,
+        "target_table": "ADS_DOMAIN.MEMBER",
+        "producer": "proc:ADS_DOMAIN.SP_LOAD_MEMBER",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/ADS_DOMAIN.SP_LOAD_MEMBER.sql"
+      }
+    ]
+  }
+}

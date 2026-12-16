@@ -24,7 +24,8 @@ files yourself to produce lineage, and you never edit what it writes.
    - every `RE-APPROVAL NEEDED` line, word for word: those tables went back to `discovered`
    - for `/scan TABLE`: its producer, chain (job → script → code), upstream tree, and a summary of
      `records/TABLE/mapping.csv`: how many columns are direct, derived, system, unresolved, not loaded,
-     plus the table-level joins and filters
+     plus the table-level joins and filters, and where its columns come from (origin kinds in
+     `records/TABLE/column_lineage.csv`)
 
 3. Only for flags that need judgement, read the cited files and suggest a likely cause.
    Write suggestions in your answer only:
@@ -56,3 +57,5 @@ files yourself to produce lineage, and you never edit what it writes.
 | `records/<TABLE>/scan.json` | Discovery record for each produced table (input to `mig register`), including its column mapping |
 | `records/<TABLE>/mapping.csv` | Column mapping for one table: target column, kind, sources, rule, steps, context, lines |
 | `estate/mapping.csv` | The same for every table |
+| `records/<TABLE>/column_lineage.csv` | Each column traced across tables to its origin: origin, origin kind, hops, transformed, path |
+| `estate/column_lineage.csv` | The same for every table |

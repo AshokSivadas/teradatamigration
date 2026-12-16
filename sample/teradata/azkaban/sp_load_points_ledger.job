@@ -1,0 +1,3 @@
+type=command
+command=sh scripts/run_bteq.sh bteq/call_sp_load_points_ledger.bteq
+dependencies=sp_load_member

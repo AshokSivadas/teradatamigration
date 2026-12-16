@@ -1,0 +1,10 @@
+target_table,target_column,kind,sources,rule,steps,context,producer,repo,path,start,end
+LANDING.POINTS_TXN_RAW,(table),context,,,,FIL_POINTS_TXN: filter TXN_STATUS = 'POSTED',infa:LANDING.m_LND_POINTS_TXN,teradata-informatica-repo,informatica/wf_LND_LOYALTY_DAILY.xml,,
+LANDING.POINTS_TXN_RAW,TXN_ID,direct,external:oracle:LOYALTY.POINTS_TXN.TXN_ID,external:oracle:LOYALTY.POINTS_TXN.TXN_ID,,,infa:LANDING.m_LND_POINTS_TXN,teradata-informatica-repo,informatica/wf_LND_LOYALTY_DAILY.xml,114,191
+LANDING.POINTS_TXN_RAW,MEMBER_ID,derived,external:oracle:LOYALTY.POINTS_TXN.MEMBER_NO,LTRIM(RTRIM(MEMBER_NO)),,,infa:LANDING.m_LND_POINTS_TXN,teradata-informatica-repo,informatica/wf_LND_LOYALTY_DAILY.xml,114,191
+LANDING.POINTS_TXN_RAW,TXN_TYPE,derived,external:oracle:LOYALTY.POINTS_TXN.TXN_CD,"DECODE(TXN_CD, 'E', 'EARN', 'R', 'BURN', 'A', 'ADJUST', 'OTHER')",,,infa:LANDING.m_LND_POINTS_TXN,teradata-informatica-repo,informatica/wf_LND_LOYALTY_DAILY.xml,114,191
+LANDING.POINTS_TXN_RAW,POINTS,derived,external:oracle:LOYALTY.POINTS_TXN.PTS,TO_INTEGER(PTS),,,infa:LANDING.m_LND_POINTS_TXN,teradata-informatica-repo,informatica/wf_LND_LOYALTY_DAILY.xml,114,191
+LANDING.POINTS_TXN_RAW,TXN_TS,direct,external:oracle:LOYALTY.POINTS_TXN.TXN_DTTM,external:oracle:LOYALTY.POINTS_TXN.TXN_DTTM,,,infa:LANDING.m_LND_POINTS_TXN,teradata-informatica-repo,informatica/wf_LND_LOYALTY_DAILY.xml,114,191
+LANDING.POINTS_TXN_RAW,PARTNER_CODE,derived,external:oracle:LOYALTY.POINTS_TXN.PARTNER,"IIF(ISNULL(PARTNER), NULL, UPPER(PARTNER))",,,infa:LANDING.m_LND_POINTS_TXN,teradata-informatica-repo,informatica/wf_LND_LOYALTY_DAILY.xml,114,191
+LANDING.POINTS_TXN_RAW,BATCH_ID,system,,$$BATCH_ID,,,infa:LANDING.m_LND_POINTS_TXN,teradata-informatica-repo,informatica/wf_LND_LOYALTY_DAILY.xml,114,191
+LANDING.POINTS_TXN_RAW,LOAD_TS,system,,SESSSTARTTIME,,,infa:LANDING.m_LND_POINTS_TXN,teradata-informatica-repo,informatica/wf_LND_LOYALTY_DAILY.xml,114,191

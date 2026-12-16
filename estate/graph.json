@@ -1,6 +1,6 @@
 {
   "repos": {
-    "teradata-informatica-repo": "f571657"
+    "teradata-informatica-repo": "10c3516"
   },
   "objects": {
     "infa:LANDING.m_LND_BOOKING_ITEM": {
@@ -17,6 +17,23 @@
       ],
       "reads": [
         "external:file:BOOKING_EXTRACT"
+      ],
+      "unparsed": 0,
+      "dynamic_sql": false
+    },
+    "infa:LANDING.m_LND_MEMBER": {
+      "kind": "infa_mapping",
+      "repo": "teradata-informatica-repo",
+      "path": "informatica/wf_LND_LOYALTY_DAILY.xml",
+      "name": "m_LND_MEMBER",
+      "start": 48,
+      "end": 113,
+      "lines": 224,
+      "writes": [
+        "table:LANDING.MEMBER_RAW"
+      ],
+      "reads": [
+        "external:oracle:LOYALTY.MEMBER"
       ],
       "unparsed": 0,
       "dynamic_sql": false
@@ -38,6 +55,23 @@
       "unparsed": 0,
       "dynamic_sql": false
     },
+    "infa:LANDING.m_LND_POINTS_TXN": {
+      "kind": "infa_mapping",
+      "repo": "teradata-informatica-repo",
+      "path": "informatica/wf_LND_LOYALTY_DAILY.xml",
+      "name": "m_LND_POINTS_TXN",
+      "start": 114,
+      "end": 191,
+      "lines": 224,
+      "writes": [
+        "table:LANDING.POINTS_TXN_RAW"
+      ],
+      "reads": [
+        "external:oracle:LOYALTY.POINTS_TXN"
+      ],
+      "unparsed": 0,
+      "dynamic_sql": false
+    },
     "infa:LANDING.s_m_LND_BOOKING_ITEM": {
       "kind": "infa_session",
       "repo": "teradata-informatica-repo",
@@ -48,6 +82,18 @@
       "lines": 414,
       "calls": [
         "infa:LANDING.m_LND_BOOKING_ITEM"
+      ]
+    },
+    "infa:LANDING.s_m_LND_MEMBER": {
+      "kind": "infa_session",
+      "repo": "teradata-informatica-repo",
+      "path": "informatica/wf_LND_LOYALTY_DAILY.xml",
+      "name": "s_m_LND_MEMBER",
+      "start": 192,
+      "end": 202,
+      "lines": 224,
+      "calls": [
+        "infa:LANDING.m_LND_MEMBER"
       ]
     },
     "infa:LANDING.s_m_LND_MEMBER_TIER": {
@@ -62,6 +108,18 @@
         "infa:LANDING.m_LND_MEMBER_TIER"
       ]
     },
+    "infa:LANDING.s_m_LND_POINTS_TXN": {
+      "kind": "infa_session",
+      "repo": "teradata-informatica-repo",
+      "path": "informatica/wf_LND_LOYALTY_DAILY.xml",
+      "name": "s_m_LND_POINTS_TXN",
+      "start": 203,
+      "end": 213,
+      "lines": 224,
+      "calls": [
+        "infa:LANDING.m_LND_POINTS_TXN"
+      ]
+    },
     "infa:LANDING.wf_LND_BOOKING_DAILY": {
       "kind": "infa_workflow",
       "repo": "teradata-informatica-repo",
@@ -73,6 +131,19 @@
       "calls": [
         "infa:LANDING.s_m_LND_BOOKING_ITEM",
         "infa:LANDING.s_m_LND_MEMBER_TIER"
+      ]
+    },
+    "infa:LANDING.wf_LND_LOYALTY_DAILY": {
+      "kind": "infa_workflow",
+      "repo": "teradata-informatica-repo",
+      "path": "informatica/wf_LND_LOYALTY_DAILY.xml",
+      "name": "wf_LND_LOYALTY_DAILY",
+      "start": 214,
+      "end": 221,
+      "lines": 224,
+      "calls": [
+        "infa:LANDING.s_m_LND_MEMBER",
+        "infa:LANDING.s_m_LND_POINTS_TXN"
       ]
     },
     "job:teradata-informatica-repo:booking_item_member_attr": {
@@ -103,11 +174,53 @@
       "name": "infa_wf_lnd_booking_daily",
       "lines": 2
     },
+    "job:teradata-informatica-repo:infa_wf_lnd_loyalty_daily": {
+      "kind": "azkaban_job",
+      "repo": "teradata-informatica-repo",
+      "path": "azkaban/infa_wf_lnd_loyalty_daily.job",
+      "name": "infa_wf_lnd_loyalty_daily",
+      "lines": 2
+    },
+    "job:teradata-informatica-repo:member_segment": {
+      "kind": "azkaban_job",
+      "repo": "teradata-informatica-repo",
+      "path": "azkaban/member_segment.job",
+      "name": "member_segment",
+      "lines": 3
+    },
+    "job:teradata-informatica-repo:route_revenue_daily": {
+      "kind": "azkaban_job",
+      "repo": "teradata-informatica-repo",
+      "path": "azkaban/route_revenue_daily.job",
+      "name": "route_revenue_daily",
+      "lines": 3
+    },
+    "job:teradata-informatica-repo:sp_accrue_flight_points": {
+      "kind": "azkaban_job",
+      "repo": "teradata-informatica-repo",
+      "path": "azkaban/sp_accrue_flight_points.job",
+      "name": "sp_accrue_flight_points",
+      "lines": 3
+    },
+    "job:teradata-informatica-repo:sp_build_member_360": {
+      "kind": "azkaban_job",
+      "repo": "teradata-informatica-repo",
+      "path": "azkaban/sp_build_member_360.job",
+      "name": "sp_build_member_360",
+      "lines": 3
+    },
     "job:teradata-informatica-repo:sp_load_booking_item": {
       "kind": "azkaban_job",
       "repo": "teradata-informatica-repo",
       "path": "azkaban/sp_load_booking_item.job",
       "name": "sp_load_booking_item",
+      "lines": 3
+    },
+    "job:teradata-informatica-repo:sp_load_member": {
+      "kind": "azkaban_job",
+      "repo": "teradata-informatica-repo",
+      "path": "azkaban/sp_load_member.job",
+      "name": "sp_load_member",
       "lines": 3
     },
     "job:teradata-informatica-repo:sp_load_member_tier_hist": {
@@ -116,6 +229,29 @@
       "path": "azkaban/sp_load_member_tier_hist.job",
       "name": "sp_load_member_tier_hist",
       "lines": 3
+    },
+    "job:teradata-informatica-repo:sp_load_points_ledger": {
+      "kind": "azkaban_job",
+      "repo": "teradata-informatica-repo",
+      "path": "azkaban/sp_load_points_ledger.job",
+      "name": "sp_load_points_ledger",
+      "lines": 3
+    },
+    "proc:ADS_DOMAIN.SP_LOAD_MEMBER": {
+      "kind": "stored_procedure",
+      "repo": "teradata-informatica-repo",
+      "path": "procedures/ADS_DOMAIN.SP_LOAD_MEMBER.sql",
+      "name": "ADS_DOMAIN.SP_LOAD_MEMBER",
+      "lines": 93,
+      "writes": [
+        "ADS_DOMAIN.MEMBER",
+        "ETL_CTRL.JOB_RUN_LOG"
+      ],
+      "reads": [
+        "LANDING.MEMBER_RAW"
+      ],
+      "unparsed": 0,
+      "dynamic_sql": false
     },
     "proc:ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST": {
       "kind": "stored_procedure",
@@ -129,6 +265,60 @@
       ],
       "reads": [
         "LANDING.MEMBER_TIER_RAW"
+      ],
+      "unparsed": 0,
+      "dynamic_sql": false
+    },
+    "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS": {
+      "kind": "stored_procedure",
+      "repo": "teradata-informatica-repo",
+      "path": "procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql",
+      "name": "DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+      "lines": 55,
+      "writes": [
+        "DM_LOYALTY.POINTS_LEDGER",
+        "ETL_CTRL.JOB_RUN_LOG"
+      ],
+      "reads": [
+        "ADS_DOMAIN.MEMBER_TIER_HIST",
+        "DM_ORDER.BOOKING_ITEM"
+      ],
+      "unparsed": 0,
+      "dynamic_sql": false
+    },
+    "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER": {
+      "kind": "stored_procedure",
+      "repo": "teradata-informatica-repo",
+      "path": "procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql",
+      "name": "DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+      "lines": 86,
+      "writes": [
+        "DM_LOYALTY.POINTS_BALANCE",
+        "DM_LOYALTY.POINTS_LEDGER",
+        "ETL_CTRL.JOB_RUN_LOG"
+      ],
+      "reads": [
+        "ADS_DOMAIN.MEMBER",
+        "DM_LOYALTY.POINTS_LEDGER",
+        "LANDING.POINTS_TXN_RAW"
+      ],
+      "unparsed": 0,
+      "dynamic_sql": false
+    },
+    "proc:DM_MART.SP_BUILD_MEMBER_360": {
+      "kind": "stored_procedure",
+      "repo": "teradata-informatica-repo",
+      "path": "procedures/DM_MART.SP_BUILD_MEMBER_360.sql",
+      "name": "DM_MART.SP_BUILD_MEMBER_360",
+      "lines": 57,
+      "writes": [
+        "DM_MART.MEMBER_360",
+        "ETL_CTRL.JOB_RUN_LOG"
+      ],
+      "reads": [
+        "ADS_DOMAIN.MEMBER",
+        "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR",
+        "DM_LOYALTY.POINTS_BALANCE"
       ],
       "unparsed": 0,
       "dynamic_sql": false
@@ -168,6 +358,30 @@
       "unparsed": 0,
       "dynamic_sql": false
     },
+    "script:teradata-informatica-repo:bteq/call_sp_accrue_flight_points.bteq": {
+      "kind": "bteq",
+      "repo": "teradata-informatica-repo",
+      "path": "bteq/call_sp_accrue_flight_points.bteq",
+      "name": "call_sp_accrue_flight_points.bteq",
+      "lines": 8,
+      "calls": [
+        "DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS"
+      ],
+      "unparsed": 0,
+      "dynamic_sql": false
+    },
+    "script:teradata-informatica-repo:bteq/call_sp_build_member_360.bteq": {
+      "kind": "bteq",
+      "repo": "teradata-informatica-repo",
+      "path": "bteq/call_sp_build_member_360.bteq",
+      "name": "call_sp_build_member_360.bteq",
+      "lines": 8,
+      "calls": [
+        "DM_MART.SP_BUILD_MEMBER_360"
+      ],
+      "unparsed": 0,
+      "dynamic_sql": false
+    },
     "script:teradata-informatica-repo:bteq/call_sp_load_booking_item.bteq": {
       "kind": "bteq",
       "repo": "teradata-informatica-repo",
@@ -180,6 +394,18 @@
       "unparsed": 0,
       "dynamic_sql": false
     },
+    "script:teradata-informatica-repo:bteq/call_sp_load_member.bteq": {
+      "kind": "bteq",
+      "repo": "teradata-informatica-repo",
+      "path": "bteq/call_sp_load_member.bteq",
+      "name": "call_sp_load_member.bteq",
+      "lines": 8,
+      "calls": [
+        "ADS_DOMAIN.SP_LOAD_MEMBER"
+      ],
+      "unparsed": 0,
+      "dynamic_sql": false
+    },
     "script:teradata-informatica-repo:bteq/call_sp_load_member_tier_hist.bteq": {
       "kind": "bteq",
       "repo": "teradata-informatica-repo",
@@ -188,6 +414,63 @@
       "lines": 10,
       "calls": [
         "ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST"
+      ],
+      "unparsed": 0,
+      "dynamic_sql": false
+    },
+    "script:teradata-informatica-repo:bteq/call_sp_load_points_ledger.bteq": {
+      "kind": "bteq",
+      "repo": "teradata-informatica-repo",
+      "path": "bteq/call_sp_load_points_ledger.bteq",
+      "name": "call_sp_load_points_ledger.bteq",
+      "lines": 8,
+      "calls": [
+        "DM_LOYALTY.SP_LOAD_POINTS_LEDGER"
+      ],
+      "unparsed": 0,
+      "dynamic_sql": false
+    },
+    "script:teradata-informatica-repo:bteq/legacy/archive_booking_2019.bteq": {
+      "kind": "bteq",
+      "repo": "teradata-informatica-repo",
+      "path": "bteq/legacy/archive_booking_2019.bteq",
+      "name": "archive_booking_2019.bteq",
+      "lines": 11,
+      "writes": [
+        "DM_ARCHIVE.BOOKING_ITEM_2019"
+      ],
+      "reads": [
+        "DM_ORDER.BOOKING_ITEM"
+      ],
+      "unparsed": 0,
+      "dynamic_sql": false
+    },
+    "script:teradata-informatica-repo:bteq/member_segment.bteq": {
+      "kind": "bteq",
+      "repo": "teradata-informatica-repo",
+      "path": "bteq/member_segment.bteq",
+      "name": "member_segment.bteq",
+      "lines": 34,
+      "writes": [
+        "DM_MART.MEMBER_SEGMENT"
+      ],
+      "reads": [
+        "DM_MART.MEMBER_360"
+      ],
+      "unparsed": 0,
+      "dynamic_sql": false
+    },
+    "script:teradata-informatica-repo:bteq/route_revenue_daily.bteq": {
+      "kind": "bteq",
+      "repo": "teradata-informatica-repo",
+      "path": "bteq/route_revenue_daily.bteq",
+      "name": "route_revenue_daily.bteq",
+      "lines": 36,
+      "writes": [
+        "DM_MART.ROUTE_REVENUE_DAILY"
+      ],
+      "reads": [
+        "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR"
       ],
       "unparsed": 0,
       "dynamic_sql": false
@@ -206,12 +489,26 @@
       "name": "run_booking_item_member_attr.sh",
       "lines": 5
     },
+    "shell:teradata-informatica-repo:scripts/run_bteq.sh": {
+      "kind": "shell",
+      "repo": "teradata-informatica-repo",
+      "path": "scripts/run_bteq.sh",
+      "name": "run_bteq.sh",
+      "lines": 5
+    },
     "shell:teradata-informatica-repo:scripts/run_infa_workflow.sh": {
       "kind": "shell",
       "repo": "teradata-informatica-repo",
       "path": "scripts/run_infa_workflow.sh",
       "name": "run_infa_workflow.sh",
       "lines": 9
+    },
+    "shell:teradata-informatica-repo:scripts/run_mart_script.sh": {
+      "kind": "shell",
+      "repo": "teradata-informatica-repo",
+      "path": "scripts/run_mart_script.sh",
+      "name": "run_mart_script.sh",
+      "lines": 7
     },
     "shell:teradata-informatica-repo:scripts/run_sp_load_booking_item.sh": {
       "kind": "shell",
@@ -233,6 +530,24 @@
       "path": "scripts/trigger_dag.sh",
       "name": "trigger_dag.sh",
       "lines": 8
+    },
+    "view:DM_MART.V_MEMBER_360_ACTIVE": {
+      "kind": "view",
+      "repo": "teradata-informatica-repo",
+      "path": "ddl/loyalty_and_mart_tables.sql",
+      "name": "DM_MART.V_MEMBER_360_ACTIVE",
+      "start": 98,
+      "end": 103,
+      "lines": 103,
+      "writes": [
+        "DM_MART.V_MEMBER_360_ACTIVE"
+      ],
+      "reads": [
+        "DM_MART.MEMBER_360",
+        "DM_MART.MEMBER_SEGMENT"
+      ],
+      "unparsed": 0,
+      "dynamic_sql": false
     }
   },
   "edges": [
@@ -246,6 +561,15 @@
       "end": 364
     },
     {
+      "from": "infa:LANDING.s_m_LND_MEMBER",
+      "to": "infa:LANDING.m_LND_MEMBER",
+      "kind": "calls",
+      "repo": "teradata-informatica-repo",
+      "path": "informatica/wf_LND_LOYALTY_DAILY.xml",
+      "start": 192,
+      "end": 202
+    },
+    {
       "from": "infa:LANDING.s_m_LND_MEMBER_TIER",
       "to": "infa:LANDING.m_LND_MEMBER_TIER",
       "kind": "calls",
@@ -253,6 +577,15 @@
       "path": "informatica/wf_LND_BOOKING_DAILY.xml",
       "start": 365,
       "end": 386
+    },
+    {
+      "from": "infa:LANDING.s_m_LND_POINTS_TXN",
+      "to": "infa:LANDING.m_LND_POINTS_TXN",
+      "kind": "calls",
+      "repo": "teradata-informatica-repo",
+      "path": "informatica/wf_LND_LOYALTY_DAILY.xml",
+      "start": 203,
+      "end": 213
     },
     {
       "from": "infa:LANDING.wf_LND_BOOKING_DAILY",
@@ -271,6 +604,24 @@
       "path": "informatica/wf_LND_BOOKING_DAILY.xml",
       "start": 387,
       "end": 411
+    },
+    {
+      "from": "infa:LANDING.wf_LND_LOYALTY_DAILY",
+      "to": "infa:LANDING.s_m_LND_MEMBER",
+      "kind": "calls",
+      "repo": "teradata-informatica-repo",
+      "path": "informatica/wf_LND_LOYALTY_DAILY.xml",
+      "start": 214,
+      "end": 221
+    },
+    {
+      "from": "infa:LANDING.wf_LND_LOYALTY_DAILY",
+      "to": "infa:LANDING.s_m_LND_POINTS_TXN",
+      "kind": "calls",
+      "repo": "teradata-informatica-repo",
+      "path": "informatica/wf_LND_LOYALTY_DAILY.xml",
+      "start": 214,
+      "end": 221
     },
     {
       "from": "job:teradata-informatica-repo:booking_item_member_attr",
@@ -319,11 +670,125 @@
       "end": 2
     },
     {
+      "from": "job:teradata-informatica-repo:infa_wf_lnd_loyalty_daily",
+      "to": "infa:LANDING.wf_LND_LOYALTY_DAILY",
+      "kind": "calls",
+      "repo": "teradata-informatica-repo",
+      "path": "azkaban/infa_wf_lnd_loyalty_daily.job",
+      "start": 1,
+      "end": 2,
+      "via": "scripts/run_infa_workflow.sh"
+    },
+    {
+      "from": "job:teradata-informatica-repo:infa_wf_lnd_loyalty_daily",
+      "to": "shell:teradata-informatica-repo:scripts/run_infa_workflow.sh",
+      "kind": "calls",
+      "repo": "teradata-informatica-repo",
+      "path": "azkaban/infa_wf_lnd_loyalty_daily.job",
+      "start": 1,
+      "end": 2
+    },
+    {
+      "from": "job:teradata-informatica-repo:member_segment",
+      "to": "script:teradata-informatica-repo:bteq/member_segment.bteq",
+      "kind": "calls",
+      "repo": "teradata-informatica-repo",
+      "path": "azkaban/member_segment.job",
+      "start": 1,
+      "end": 3,
+      "via": "scripts/run_mart_script.sh"
+    },
+    {
+      "from": "job:teradata-informatica-repo:member_segment",
+      "to": "shell:teradata-informatica-repo:scripts/run_mart_script.sh",
+      "kind": "calls",
+      "repo": "teradata-informatica-repo",
+      "path": "azkaban/member_segment.job",
+      "start": 1,
+      "end": 3
+    },
+    {
+      "from": "job:teradata-informatica-repo:route_revenue_daily",
+      "to": "script:teradata-informatica-repo:bteq/route_revenue_daily.bteq",
+      "kind": "calls",
+      "repo": "teradata-informatica-repo",
+      "path": "azkaban/route_revenue_daily.job",
+      "start": 1,
+      "end": 3,
+      "via": "scripts/run_bteq.sh"
+    },
+    {
+      "from": "job:teradata-informatica-repo:route_revenue_daily",
+      "to": "shell:teradata-informatica-repo:scripts/run_bteq.sh",
+      "kind": "calls",
+      "repo": "teradata-informatica-repo",
+      "path": "azkaban/route_revenue_daily.job",
+      "start": 1,
+      "end": 3
+    },
+    {
+      "from": "job:teradata-informatica-repo:sp_accrue_flight_points",
+      "to": "script:teradata-informatica-repo:bteq/call_sp_accrue_flight_points.bteq",
+      "kind": "calls",
+      "repo": "teradata-informatica-repo",
+      "path": "azkaban/sp_accrue_flight_points.job",
+      "start": 1,
+      "end": 3,
+      "via": "scripts/run_bteq.sh"
+    },
+    {
+      "from": "job:teradata-informatica-repo:sp_accrue_flight_points",
+      "to": "shell:teradata-informatica-repo:scripts/run_bteq.sh",
+      "kind": "calls",
+      "repo": "teradata-informatica-repo",
+      "path": "azkaban/sp_accrue_flight_points.job",
+      "start": 1,
+      "end": 3
+    },
+    {
+      "from": "job:teradata-informatica-repo:sp_build_member_360",
+      "to": "script:teradata-informatica-repo:bteq/call_sp_build_member_360.bteq",
+      "kind": "calls",
+      "repo": "teradata-informatica-repo",
+      "path": "azkaban/sp_build_member_360.job",
+      "start": 1,
+      "end": 3,
+      "via": "scripts/run_bteq.sh"
+    },
+    {
+      "from": "job:teradata-informatica-repo:sp_build_member_360",
+      "to": "shell:teradata-informatica-repo:scripts/run_bteq.sh",
+      "kind": "calls",
+      "repo": "teradata-informatica-repo",
+      "path": "azkaban/sp_build_member_360.job",
+      "start": 1,
+      "end": 3
+    },
+    {
       "from": "job:teradata-informatica-repo:sp_load_booking_item",
       "to": "shell:teradata-informatica-repo:scripts/run_sp_load_booking_item.sh",
       "kind": "calls",
       "repo": "teradata-informatica-repo",
       "path": "azkaban/sp_load_booking_item.job",
+      "start": 1,
+      "end": 3
+    },
+    {
+      "from": "job:teradata-informatica-repo:sp_load_member",
+      "to": "script:teradata-informatica-repo:bteq/call_sp_load_member.bteq",
+      "kind": "calls",
+      "repo": "teradata-informatica-repo",
+      "path": "azkaban/sp_load_member.job",
+      "start": 1,
+      "end": 3,
+      "via": "scripts/run_bteq.sh"
+    },
+    {
+      "from": "job:teradata-informatica-repo:sp_load_member",
+      "to": "shell:teradata-informatica-repo:scripts/run_bteq.sh",
+      "kind": "calls",
+      "repo": "teradata-informatica-repo",
+      "path": "azkaban/sp_load_member.job",
       "start": 1,
       "end": 3
     },
@@ -337,6 +802,43 @@
       "end": 3
     },
     {
+      "from": "job:teradata-informatica-repo:sp_load_points_ledger",
+      "to": "script:teradata-informatica-repo:bteq/call_sp_load_points_ledger.bteq",
+      "kind": "calls",
+      "repo": "teradata-informatica-repo",
+      "path": "azkaban/sp_load_points_ledger.job",
+      "start": 1,
+      "end": 3,
+      "via": "scripts/run_bteq.sh"
+    },
+    {
+      "from": "job:teradata-informatica-repo:sp_load_points_ledger",
+      "to": "shell:teradata-informatica-repo:scripts/run_bteq.sh",
+      "kind": "calls",
+      "repo": "teradata-informatica-repo",
+      "path": "azkaban/sp_load_points_ledger.job",
+      "start": 1,
+      "end": 3
+    },
+    {
+      "from": "script:teradata-informatica-repo:bteq/call_sp_accrue_flight_points.bteq",
+      "to": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+      "kind": "calls",
+      "repo": "teradata-informatica-repo",
+      "path": "bteq/call_sp_accrue_flight_points.bteq",
+      "start": 4,
+      "end": 4
+    },
+    {
+      "from": "script:teradata-informatica-repo:bteq/call_sp_build_member_360.bteq",
+      "to": "proc:DM_MART.SP_BUILD_MEMBER_360",
+      "kind": "calls",
+      "repo": "teradata-informatica-repo",
+      "path": "bteq/call_sp_build_member_360.bteq",
+      "start": 4,
+      "end": 4
+    },
+    {
       "from": "script:teradata-informatica-repo:bteq/call_sp_load_booking_item.bteq",
       "to": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM",
       "kind": "calls",
@@ -346,6 +848,15 @@
       "end": 7
     },
     {
+      "from": "script:teradata-informatica-repo:bteq/call_sp_load_member.bteq",
+      "to": "proc:ADS_DOMAIN.SP_LOAD_MEMBER",
+      "kind": "calls",
+      "repo": "teradata-informatica-repo",
+      "path": "bteq/call_sp_load_member.bteq",
+      "start": 4,
+      "end": 4
+    },
+    {
       "from": "script:teradata-informatica-repo:bteq/call_sp_load_member_tier_hist.bteq",
       "to": "proc:ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST",
       "kind": "calls",
@@ -353,6 +864,15 @@
       "path": "bteq/call_sp_load_member_tier_hist.bteq",
       "start": 6,
       "end": 6
+    },
+    {
+      "from": "script:teradata-informatica-repo:bteq/call_sp_load_points_ledger.bteq",
+      "to": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+      "kind": "calls",
+      "repo": "teradata-informatica-repo",
+      "path": "bteq/call_sp_load_points_ledger.bteq",
+      "start": 4,
+      "end": 4
     },
     {
       "from": "shell:teradata-informatica-repo:scripts/run_booking_item_member_attr.sh",
@@ -371,6 +891,15 @@
       "path": "scripts/run_booking_item_member_attr.sh",
       "start": 1,
       "end": 5
+    },
+    {
+      "from": "shell:teradata-informatica-repo:scripts/run_mart_script.sh",
+      "to": "shell:teradata-informatica-repo:scripts/trigger_dag.sh",
+      "kind": "calls",
+      "repo": "teradata-informatica-repo",
+      "path": "scripts/run_mart_script.sh",
+      "start": 1,
+      "end": 7
     },
     {
       "from": "shell:teradata-informatica-repo:scripts/run_sp_load_booking_item.sh",
@@ -427,11 +956,83 @@
       "end": 3
     },
     {
+      "from": "job:teradata-informatica-repo:member_segment",
+      "to": "job:teradata-informatica-repo:sp_build_member_360",
+      "kind": "depends_on",
+      "repo": "teradata-informatica-repo",
+      "path": "azkaban/member_segment.job",
+      "start": 1,
+      "end": 3
+    },
+    {
+      "from": "job:teradata-informatica-repo:route_revenue_daily",
+      "to": "job:teradata-informatica-repo:booking_item_member_attr",
+      "kind": "depends_on",
+      "repo": "teradata-informatica-repo",
+      "path": "azkaban/route_revenue_daily.job",
+      "start": 1,
+      "end": 3
+    },
+    {
+      "from": "job:teradata-informatica-repo:sp_accrue_flight_points",
+      "to": "job:teradata-informatica-repo:check_booking_item",
+      "kind": "depends_on",
+      "repo": "teradata-informatica-repo",
+      "path": "azkaban/sp_accrue_flight_points.job",
+      "start": 1,
+      "end": 3
+    },
+    {
+      "from": "job:teradata-informatica-repo:sp_accrue_flight_points",
+      "to": "job:teradata-informatica-repo:check_member_tier_hist",
+      "kind": "depends_on",
+      "repo": "teradata-informatica-repo",
+      "path": "azkaban/sp_accrue_flight_points.job",
+      "start": 1,
+      "end": 3
+    },
+    {
+      "from": "job:teradata-informatica-repo:sp_build_member_360",
+      "to": "job:teradata-informatica-repo:booking_item_member_attr",
+      "kind": "depends_on",
+      "repo": "teradata-informatica-repo",
+      "path": "azkaban/sp_build_member_360.job",
+      "start": 1,
+      "end": 3
+    },
+    {
+      "from": "job:teradata-informatica-repo:sp_build_member_360",
+      "to": "job:teradata-informatica-repo:sp_accrue_flight_points",
+      "kind": "depends_on",
+      "repo": "teradata-informatica-repo",
+      "path": "azkaban/sp_build_member_360.job",
+      "start": 1,
+      "end": 3
+    },
+    {
+      "from": "job:teradata-informatica-repo:sp_build_member_360",
+      "to": "job:teradata-informatica-repo:sp_load_points_ledger",
+      "kind": "depends_on",
+      "repo": "teradata-informatica-repo",
+      "path": "azkaban/sp_build_member_360.job",
+      "start": 1,
+      "end": 3
+    },
+    {
       "from": "job:teradata-informatica-repo:sp_load_booking_item",
       "to": "job:teradata-informatica-repo:infa_wf_lnd_booking_daily",
       "kind": "depends_on",
       "repo": "teradata-informatica-repo",
       "path": "azkaban/sp_load_booking_item.job",
+      "start": 1,
+      "end": 3
+    },
+    {
+      "from": "job:teradata-informatica-repo:sp_load_member",
+      "to": "job:teradata-informatica-repo:infa_wf_lnd_loyalty_daily",
+      "kind": "depends_on",
+      "repo": "teradata-informatica-repo",
+      "path": "azkaban/sp_load_member.job",
       "start": 1,
       "end": 3
     },
@@ -445,6 +1046,15 @@
       "end": 3
     },
     {
+      "from": "job:teradata-informatica-repo:sp_load_points_ledger",
+      "to": "job:teradata-informatica-repo:sp_load_member",
+      "kind": "depends_on",
+      "repo": "teradata-informatica-repo",
+      "path": "azkaban/sp_load_points_ledger.job",
+      "start": 1,
+      "end": 3
+    },
+    {
       "from": "external:file:BOOKING_EXTRACT",
       "to": "infa:LANDING.m_LND_BOOKING_ITEM",
       "kind": "reads",
@@ -452,6 +1062,15 @@
       "path": "informatica/wf_LND_BOOKING_DAILY.xml",
       "start": 59,
       "end": 281
+    },
+    {
+      "from": "external:oracle:LOYALTY.MEMBER",
+      "to": "infa:LANDING.m_LND_MEMBER",
+      "kind": "reads",
+      "repo": "teradata-informatica-repo",
+      "path": "informatica/wf_LND_LOYALTY_DAILY.xml",
+      "start": 48,
+      "end": 113
     },
     {
       "from": "external:oracle:LOYALTY.MEMBER_TIER",
@@ -463,6 +1082,42 @@
       "end": 331
     },
     {
+      "from": "external:oracle:LOYALTY.POINTS_TXN",
+      "to": "infa:LANDING.m_LND_POINTS_TXN",
+      "kind": "reads",
+      "repo": "teradata-informatica-repo",
+      "path": "informatica/wf_LND_LOYALTY_DAILY.xml",
+      "start": 114,
+      "end": 191
+    },
+    {
+      "from": "table:ADS_DOMAIN.MEMBER",
+      "to": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+      "kind": "reads",
+      "repo": "teradata-informatica-repo",
+      "path": "procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql",
+      "start": 1,
+      "end": 86
+    },
+    {
+      "from": "table:ADS_DOMAIN.MEMBER",
+      "to": "proc:DM_MART.SP_BUILD_MEMBER_360",
+      "kind": "reads",
+      "repo": "teradata-informatica-repo",
+      "path": "procedures/DM_MART.SP_BUILD_MEMBER_360.sql",
+      "start": 1,
+      "end": 57
+    },
+    {
+      "from": "table:ADS_DOMAIN.MEMBER_TIER_HIST",
+      "to": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+      "kind": "reads",
+      "repo": "teradata-informatica-repo",
+      "path": "procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql",
+      "start": 1,
+      "end": 55
+    },
+    {
       "from": "table:ADS_DOMAIN.MEMBER_TIER_HIST",
       "to": "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq",
       "kind": "reads",
@@ -472,6 +1127,78 @@
       "end": 49
     },
     {
+      "from": "table:DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR",
+      "to": "proc:DM_MART.SP_BUILD_MEMBER_360",
+      "kind": "reads",
+      "repo": "teradata-informatica-repo",
+      "path": "procedures/DM_MART.SP_BUILD_MEMBER_360.sql",
+      "start": 1,
+      "end": 57
+    },
+    {
+      "from": "table:DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR",
+      "to": "script:teradata-informatica-repo:bteq/route_revenue_daily.bteq",
+      "kind": "reads",
+      "repo": "teradata-informatica-repo",
+      "path": "bteq/route_revenue_daily.bteq",
+      "start": 1,
+      "end": 36
+    },
+    {
+      "from": "table:DM_LOYALTY.POINTS_BALANCE",
+      "to": "proc:DM_MART.SP_BUILD_MEMBER_360",
+      "kind": "reads",
+      "repo": "teradata-informatica-repo",
+      "path": "procedures/DM_MART.SP_BUILD_MEMBER_360.sql",
+      "start": 1,
+      "end": 57
+    },
+    {
+      "from": "table:DM_LOYALTY.POINTS_LEDGER",
+      "to": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+      "kind": "reads",
+      "repo": "teradata-informatica-repo",
+      "path": "procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql",
+      "start": 1,
+      "end": 86
+    },
+    {
+      "from": "table:DM_MART.MEMBER_360",
+      "to": "script:teradata-informatica-repo:bteq/member_segment.bteq",
+      "kind": "reads",
+      "repo": "teradata-informatica-repo",
+      "path": "bteq/member_segment.bteq",
+      "start": 1,
+      "end": 34
+    },
+    {
+      "from": "table:DM_MART.MEMBER_360",
+      "to": "view:DM_MART.V_MEMBER_360_ACTIVE",
+      "kind": "reads",
+      "repo": "teradata-informatica-repo",
+      "path": "ddl/loyalty_and_mart_tables.sql",
+      "start": 98,
+      "end": 103
+    },
+    {
+      "from": "table:DM_MART.MEMBER_SEGMENT",
+      "to": "view:DM_MART.V_MEMBER_360_ACTIVE",
+      "kind": "reads",
+      "repo": "teradata-informatica-repo",
+      "path": "ddl/loyalty_and_mart_tables.sql",
+      "start": 98,
+      "end": 103
+    },
+    {
+      "from": "table:DM_ORDER.BOOKING_ITEM",
+      "to": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+      "kind": "reads",
+      "repo": "teradata-informatica-repo",
+      "path": "procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql",
+      "start": 1,
+      "end": 55
+    },
+    {
       "from": "table:DM_ORDER.BOOKING_ITEM",
       "to": "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq",
       "kind": "reads",
@@ -479,6 +1206,15 @@
       "path": "bteq/booking_item_member_attr.bteq",
       "start": 1,
       "end": 49
+    },
+    {
+      "from": "table:DM_ORDER.BOOKING_ITEM",
+      "to": "script:teradata-informatica-repo:bteq/legacy/archive_booking_2019.bteq",
+      "kind": "reads",
+      "repo": "teradata-informatica-repo",
+      "path": "bteq/legacy/archive_booking_2019.bteq",
+      "start": 1,
+      "end": 11
     },
     {
       "from": "table:LANDING.BOOKING_CANCEL_RAW",
@@ -499,6 +1235,15 @@
       "end": 277
     },
     {
+      "from": "table:LANDING.MEMBER_RAW",
+      "to": "proc:ADS_DOMAIN.SP_LOAD_MEMBER",
+      "kind": "reads",
+      "repo": "teradata-informatica-repo",
+      "path": "procedures/ADS_DOMAIN.SP_LOAD_MEMBER.sql",
+      "start": 1,
+      "end": 93
+    },
+    {
       "from": "table:LANDING.MEMBER_TIER_RAW",
       "to": "proc:ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST",
       "kind": "reads",
@@ -506,6 +1251,15 @@
       "path": "procedures/ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST.sql",
       "start": 1,
       "end": 55
+    },
+    {
+      "from": "table:LANDING.POINTS_TXN_RAW",
+      "to": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+      "kind": "reads",
+      "repo": "teradata-informatica-repo",
+      "path": "procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql",
+      "start": 1,
+      "end": 86
     },
     {
       "from": "table:REF.FX_RATE",
@@ -524,6 +1278,25 @@
       "path": "scripts/run_booking_item_member_attr.sh",
       "start": 1,
       "end": 5
+    },
+    {
+      "from": "table:DM_MART.MEMBER_SEGMENT",
+      "to": "external:airflow:dag_bi_extract_member_segment",
+      "kind": "replicated_by",
+      "repo": "teradata-informatica-repo",
+      "path": "azkaban/member_segment.job",
+      "start": 1,
+      "end": 3
+    },
+    {
+      "from": "job:teradata-informatica-repo:member_segment",
+      "to": "external:airflow:dag_bi_extract_member_segment",
+      "kind": "triggers",
+      "repo": "teradata-informatica-repo",
+      "path": "azkaban/member_segment.job",
+      "start": 1,
+      "end": 3,
+      "via": "scripts/run_mart_script.sh"
     },
     {
       "from": "shell:teradata-informatica-repo:scripts/run_booking_item_member_attr.sh",
@@ -553,6 +1326,15 @@
       "end": 281
     },
     {
+      "from": "infa:LANDING.m_LND_MEMBER",
+      "to": "table:LANDING.MEMBER_RAW",
+      "kind": "writes",
+      "repo": "teradata-informatica-repo",
+      "path": "informatica/wf_LND_LOYALTY_DAILY.xml",
+      "start": 48,
+      "end": 113
+    },
+    {
       "from": "infa:LANDING.m_LND_MEMBER_TIER",
       "to": "table:LANDING.MEMBER_TIER_RAW",
       "kind": "writes",
@@ -560,6 +1342,33 @@
       "path": "informatica/wf_LND_BOOKING_DAILY.xml",
       "start": 282,
       "end": 331
+    },
+    {
+      "from": "infa:LANDING.m_LND_POINTS_TXN",
+      "to": "table:LANDING.POINTS_TXN_RAW",
+      "kind": "writes",
+      "repo": "teradata-informatica-repo",
+      "path": "informatica/wf_LND_LOYALTY_DAILY.xml",
+      "start": 114,
+      "end": 191
+    },
+    {
+      "from": "proc:ADS_DOMAIN.SP_LOAD_MEMBER",
+      "to": "table:ADS_DOMAIN.MEMBER",
+      "kind": "writes",
+      "repo": "teradata-informatica-repo",
+      "path": "procedures/ADS_DOMAIN.SP_LOAD_MEMBER.sql",
+      "start": 49,
+      "end": 81
+    },
+    {
+      "from": "proc:ADS_DOMAIN.SP_LOAD_MEMBER",
+      "to": "table:ETL_CTRL.JOB_RUN_LOG",
+      "kind": "writes",
+      "repo": "teradata-informatica-repo",
+      "path": "procedures/ADS_DOMAIN.SP_LOAD_MEMBER.sql",
+      "start": 25,
+      "end": 92
     },
     {
       "from": "proc:ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST",
@@ -578,6 +1387,69 @@
       "path": "procedures/ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST.sql",
       "start": 22,
       "end": 54
+    },
+    {
+      "from": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+      "to": "table:DM_LOYALTY.POINTS_LEDGER",
+      "kind": "writes",
+      "repo": "teradata-informatica-repo",
+      "path": "procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql",
+      "start": 16,
+      "end": 46
+    },
+    {
+      "from": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+      "to": "table:ETL_CTRL.JOB_RUN_LOG",
+      "kind": "writes",
+      "repo": "teradata-informatica-repo",
+      "path": "procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql",
+      "start": 50,
+      "end": 54
+    },
+    {
+      "from": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+      "to": "table:DM_LOYALTY.POINTS_BALANCE",
+      "kind": "writes",
+      "repo": "teradata-informatica-repo",
+      "path": "procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql",
+      "start": 57,
+      "end": 77
+    },
+    {
+      "from": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+      "to": "table:DM_LOYALTY.POINTS_LEDGER",
+      "kind": "writes",
+      "repo": "teradata-informatica-repo",
+      "path": "procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql",
+      "start": 32,
+      "end": 52
+    },
+    {
+      "from": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+      "to": "table:ETL_CTRL.JOB_RUN_LOG",
+      "kind": "writes",
+      "repo": "teradata-informatica-repo",
+      "path": "procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql",
+      "start": 23,
+      "end": 85
+    },
+    {
+      "from": "proc:DM_MART.SP_BUILD_MEMBER_360",
+      "to": "table:DM_MART.MEMBER_360",
+      "kind": "writes",
+      "repo": "teradata-informatica-repo",
+      "path": "procedures/DM_MART.SP_BUILD_MEMBER_360.sql",
+      "start": 16,
+      "end": 48
+    },
+    {
+      "from": "proc:DM_MART.SP_BUILD_MEMBER_360",
+      "to": "table:ETL_CTRL.JOB_RUN_LOG",
+      "kind": "writes",
+      "repo": "teradata-informatica-repo",
+      "path": "procedures/DM_MART.SP_BUILD_MEMBER_360.sql",
+      "start": 52,
+      "end": 56
     },
     {
       "from": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM",
@@ -614,6 +1486,42 @@
       "path": "bteq/booking_item_member_attr.bteq",
       "start": 10,
       "end": 42
+    },
+    {
+      "from": "script:teradata-informatica-repo:bteq/legacy/archive_booking_2019.bteq",
+      "to": "table:DM_ARCHIVE.BOOKING_ITEM_2019",
+      "kind": "writes",
+      "repo": "teradata-informatica-repo",
+      "path": "bteq/legacy/archive_booking_2019.bteq",
+      "start": 5,
+      "end": 8
+    },
+    {
+      "from": "script:teradata-informatica-repo:bteq/member_segment.bteq",
+      "to": "table:DM_MART.MEMBER_SEGMENT",
+      "kind": "writes",
+      "repo": "teradata-informatica-repo",
+      "path": "bteq/member_segment.bteq",
+      "start": 6,
+      "end": 30
+    },
+    {
+      "from": "script:teradata-informatica-repo:bteq/route_revenue_daily.bteq",
+      "to": "table:DM_MART.ROUTE_REVENUE_DAILY",
+      "kind": "writes",
+      "repo": "teradata-informatica-repo",
+      "path": "bteq/route_revenue_daily.bteq",
+      "start": 7,
+      "end": 32
+    },
+    {
+      "from": "view:DM_MART.V_MEMBER_360_ACTIVE",
+      "to": "table:DM_MART.V_MEMBER_360_ACTIVE",
+      "kind": "writes",
+      "repo": "teradata-informatica-repo",
+      "path": "ddl/loyalty_and_mart_tables.sql",
+      "start": 98,
+      "end": 103
     }
   ],
   "tables": {
@@ -622,6 +1530,18 @@
       "producers": [],
       "consumers": [
         "infa:LANDING.m_LND_BOOKING_ITEM"
+      ],
+      "replicated_by": [],
+      "flags": [
+        "external_source"
+      ],
+      "cycle_group": []
+    },
+    "external:oracle:LOYALTY.MEMBER": {
+      "level": 0,
+      "producers": [],
+      "consumers": [
+        "infa:LANDING.m_LND_MEMBER"
       ],
       "replicated_by": [],
       "flags": [
@@ -641,16 +1561,55 @@
       ],
       "cycle_group": []
     },
+    "external:oracle:LOYALTY.POINTS_TXN": {
+      "level": 0,
+      "producers": [],
+      "consumers": [
+        "infa:LANDING.m_LND_POINTS_TXN"
+      ],
+      "replicated_by": [],
+      "flags": [
+        "external_source"
+      ],
+      "cycle_group": []
+    },
+    "table:ADS_DOMAIN.MEMBER": {
+      "level": 2,
+      "producers": [
+        "proc:ADS_DOMAIN.SP_LOAD_MEMBER"
+      ],
+      "consumers": [
+        "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+        "proc:DM_MART.SP_BUILD_MEMBER_360"
+      ],
+      "replicated_by": [],
+      "flags": [],
+      "cycle_group": []
+    },
     "table:ADS_DOMAIN.MEMBER_TIER_HIST": {
       "level": 2,
       "producers": [
         "proc:ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST"
       ],
       "consumers": [
+        "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
         "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq"
       ],
       "replicated_by": [],
       "flags": [],
+      "cycle_group": []
+    },
+    "table:DM_ARCHIVE.BOOKING_ITEM_2019": {
+      "level": 3,
+      "producers": [
+        "script:teradata-informatica-repo:bteq/legacy/archive_booking_2019.bteq"
+      ],
+      "consumers": [],
+      "replicated_by": [],
+      "flags": [
+        "no_consumer",
+        "not_scheduled"
+      ],
       "cycle_group": []
     },
     "table:DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR": {
@@ -658,11 +1617,93 @@
       "producers": [
         "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq"
       ],
-      "consumers": [],
+      "consumers": [
+        "proc:DM_MART.SP_BUILD_MEMBER_360",
+        "script:teradata-informatica-repo:bteq/route_revenue_daily.bteq"
+      ],
       "replicated_by": [
         "external:airflow:dag_replicate_td_booking_item_member_attr"
       ],
       "flags": [],
+      "cycle_group": []
+    },
+    "table:DM_LOYALTY.POINTS_BALANCE": {
+      "level": 4,
+      "producers": [
+        "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER"
+      ],
+      "consumers": [
+        "proc:DM_MART.SP_BUILD_MEMBER_360"
+      ],
+      "replicated_by": [],
+      "flags": [],
+      "cycle_group": []
+    },
+    "table:DM_LOYALTY.POINTS_LEDGER": {
+      "level": 3,
+      "producers": [
+        "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+        "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER"
+      ],
+      "consumers": [
+        "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER"
+      ],
+      "replicated_by": [],
+      "flags": [
+        "multiple_producers",
+        "incremental"
+      ],
+      "cycle_group": []
+    },
+    "table:DM_MART.MEMBER_360": {
+      "level": 5,
+      "producers": [
+        "proc:DM_MART.SP_BUILD_MEMBER_360"
+      ],
+      "consumers": [
+        "script:teradata-informatica-repo:bteq/member_segment.bteq",
+        "view:DM_MART.V_MEMBER_360_ACTIVE"
+      ],
+      "replicated_by": [],
+      "flags": [],
+      "cycle_group": []
+    },
+    "table:DM_MART.MEMBER_SEGMENT": {
+      "level": 6,
+      "producers": [
+        "script:teradata-informatica-repo:bteq/member_segment.bteq"
+      ],
+      "consumers": [
+        "view:DM_MART.V_MEMBER_360_ACTIVE"
+      ],
+      "replicated_by": [
+        "external:airflow:dag_bi_extract_member_segment"
+      ],
+      "flags": [],
+      "cycle_group": []
+    },
+    "table:DM_MART.ROUTE_REVENUE_DAILY": {
+      "level": 4,
+      "producers": [
+        "script:teradata-informatica-repo:bteq/route_revenue_daily.bteq"
+      ],
+      "consumers": [],
+      "replicated_by": [],
+      "flags": [
+        "no_consumer"
+      ],
+      "cycle_group": []
+    },
+    "table:DM_MART.V_MEMBER_360_ACTIVE": {
+      "level": 7,
+      "producers": [
+        "view:DM_MART.V_MEMBER_360_ACTIVE"
+      ],
+      "consumers": [],
+      "replicated_by": [],
+      "flags": [
+        "no_consumer"
+      ],
       "cycle_group": []
     },
     "table:DM_ORDER.BOOKING_ITEM": {
@@ -671,7 +1712,9 @@
         "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM"
       ],
       "consumers": [
-        "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq"
+        "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+        "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq",
+        "script:teradata-informatica-repo:bteq/legacy/archive_booking_2019.bteq"
       ],
       "replicated_by": [],
       "flags": [
@@ -693,9 +1736,13 @@
       "cycle_group": []
     },
     "table:ETL_CTRL.JOB_RUN_LOG": {
-      "level": 2,
+      "level": 5,
       "producers": [
+        "proc:ADS_DOMAIN.SP_LOAD_MEMBER",
         "proc:ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST",
+        "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+        "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+        "proc:DM_MART.SP_BUILD_MEMBER_360",
         "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM"
       ],
       "consumers": [],
@@ -731,6 +1778,18 @@
       "flags": [],
       "cycle_group": []
     },
+    "table:LANDING.MEMBER_RAW": {
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_MEMBER"
+      ],
+      "consumers": [
+        "proc:ADS_DOMAIN.SP_LOAD_MEMBER"
+      ],
+      "replicated_by": [],
+      "flags": [],
+      "cycle_group": []
+    },
     "table:LANDING.MEMBER_TIER_RAW": {
       "level": 1,
       "producers": [
@@ -738,6 +1797,18 @@
       ],
       "consumers": [
         "proc:ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST"
+      ],
+      "replicated_by": [],
+      "flags": [],
+      "cycle_group": []
+    },
+    "table:LANDING.POINTS_TXN_RAW": {
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_POINTS_TXN"
+      ],
+      "consumers": [
+        "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER"
       ],
       "replicated_by": [],
       "flags": [],

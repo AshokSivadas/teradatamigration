@@ -219,8 +219,18 @@ def cmd_scan(args) -> None:
         for u in rec["upstream"]:
             print(f"  {'  ' * (rec['level'] - u['level'])}L{u['level']} {u['node']}"
                   + (f"  [{', '.join(u['flags'])}]" if u["flags"] else ""))
-        print(f"  record: {_records() / args.table / 'scan.json'}")
-    print("Outputs: estate/inventory.csv, estate/tables.csv, estate/graph.json, estate/scan_diff.json, records/<TABLE>/scan.json")
+        kinds: dict[str, int] = {}
+        for c in rec["mapping"]["columns"]:
+            kinds[c["kind"]] = kinds.get(c["kind"], 0) + 1
+        print("  mapping: " + ", ".join(f"{k} {v}" for k, v in sorted(kinds.items()))
+              + f"  ({len(rec['mapping']['table_context'])} table-level joins and filters)")
+        origins: dict[str, int] = {}
+        for x in r["column_lineage"].get(args.table, []):
+            origins[x["origin_kind"]] = origins.get(x["origin_kind"], 0) + 1
+        print("  column lineage paths: " + ", ".join(f"{k} {v}" for k, v in sorted(origins.items())))
+        print(f"  files: {_records() / args.table}/scan.json, mapping.csv, column_lineage.csv")
+    print("Outputs: estate/inventory.csv, tables.csv, mapping.csv, column_lineage.csv, graph.json, scan_diff.json; "
+          "records/<TABLE>/scan.json, mapping.csv, column_lineage.csv")
 
 
 def cmd_analyse(args) -> None:

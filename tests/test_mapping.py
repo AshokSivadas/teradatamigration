@@ -82,3 +82,41 @@ def test_mapping_csv_files_are_written(tmp_path):
     assert {r["target_table"] for r in rows} >= {"DM_ORDER.BOOKING_ITEM", "LANDING.BOOKING_ITEM_RAW"}
     one = list(csv.DictReader((tmp_path / "records/DM_ORDER.BOOKING_ITEM/mapping.csv").open()))
     assert one[0]["target_column"] == "(table)" and len(one) == 10
+
+
+def test_every_producer_of_a_table_is_mapped(tmp_path):
+    rec = _recs(tmp_path)["records"]["DM_LOYALTY.POINTS_LEDGER"]
+    ledger = [r for r in rec["mapping"]["columns"] if r["target_column"] == "LEDGER_ID"]
+    assert {r["producer"] for r in ledger} == {"proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+                                               "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER"}
+    assert {r["rule"] for r in ledger} == {"'FLT-' || b.BOOKING_ITEM_ID", "'PTX-' || t.TXN_ID"}
+    assert all(c.startswith("[DM_LOYALTY.SP_") for c in rec["mapping"]["table_context"])
+    assert "columns_not_loaded" not in rec["flags"]
+
+
+def test_insert_rule_wins_over_update_and_aggregates_are_derived(tmp_path):
+    recs = _recs(tmp_path)["records"]
+    m = _cols(recs["ADS_DOMAIN.MEMBER"])
+    assert m["VALID_TO"]["rule"] == "CAST('9999-12-31' AS DATE)"
+    assert m["VALID_TO"]["steps"] == ["also set by UPDATE at lines 49-58: P_RUN_DATE - 1"]
+    assert m["FULL_NAME"]["rule"] == "TRIM(r.FIRST_NAME) || ' ' || TRIM(r.LAST_NAME)"
+    bal = _cols(recs["DM_LOYALTY.POINTS_BALANCE"])
+    assert bal["POINTS_BALANCE"]["kind"] == "derived" and "SUM(l.POINTS)" in bal["POINTS_BALANCE"]["steps"][0]
+    rr = _cols(recs["DM_MART.ROUTE_REVENUE_DAILY"])
+    assert rr["BOOKINGS"]["kind"] == "derived" and rr["BOOKINGS"]["sources"] == ["DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR.*"]
+
+
+def test_end_to_end_column_lineage(tmp_path):
+    r = _recs(tmp_path)
+    lin = [x for x in r["column_lineage"]["DM_MART.MEMBER_SEGMENT"] if x["target_column"] == "VALUE_BAND"]
+    origins = {(x["origin"], x["origin_kind"]) for x in lin}
+    assert ("external:file:BOOKING_EXTRACT.FARE_AMOUNT", "external") in origins
+    assert ("REF.FX_RATE.RATE_TO_BASE", "no_producer") in origins
+    fare = next(x for x in lin if x["origin"] == "external:file:BOOKING_EXTRACT.FARE_AMOUNT")
+    assert fare["hops"] == 4 and fare["transformed"] == "Y"
+    assert fare["path"].split(" <- ")[1].startswith("DM_MART.MEMBER_360.REVENUE_12M")
+    # a column fed by two producers branches into both
+    led = {x["origin"] for x in r["column_lineage"]["DM_LOYALTY.POINTS_LEDGER"] if x["target_column"] == "MEMBER_ID"}
+    assert led == {"external:file:BOOKING_EXTRACT.MEMBER_ID", "external:oracle:LOYALTY.POINTS_TXN.MEMBER_NO"}
+    rows = list(csv.DictReader((tmp_path / "estate/column_lineage.csv").open()))
+    assert rows and (tmp_path / "records/DM_MART.MEMBER_SEGMENT/column_lineage.csv").exists()

@@ -1,0 +1,366 @@
+{
+  "object_id": "table:DM_MART.ROUTE_REVENUE_DAILY",
+  "source_refs": {
+    "teradata-informatica-repo": "HEAD@10c3516"
+  },
+  "producer": {
+    "id": "script:teradata-informatica-repo:bteq/route_revenue_daily.bteq",
+    "type": "bteq",
+    "file": "bteq/route_revenue_daily.bteq",
+    "repo": "teradata-informatica-repo",
+    "name": "route_revenue_daily.bteq",
+    "lines": 36,
+    "chain": [
+      "teradata-informatica-repo:azkaban/route_revenue_daily.job",
+      "teradata-informatica-repo:bteq/route_revenue_daily.bteq"
+    ]
+  },
+  "other_producers": [],
+  "statements": [
+    {
+      "kind": "bteq_command",
+      "start": 1,
+      "end": 1
+    },
+    {
+      "kind": "bteq_command",
+      "start": 2,
+      "end": 2
+    },
+    {
+      "kind": "sql",
+      "start": 7,
+      "end": 8,
+      "type": "DELETE",
+      "target": "DM_MART.ROUTE_REVENUE_DAILY",
+      "sources": []
+    },
+    {
+      "kind": "bteq_command",
+      "start": 9,
+      "end": 9
+    },
+    {
+      "kind": "sql",
+      "start": 11,
+      "end": 32,
+      "type": "INSERT",
+      "target": "DM_MART.ROUTE_REVENUE_DAILY",
+      "sources": [
+        "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR"
+      ]
+    },
+    {
+      "kind": "bteq_command",
+      "start": 33,
+      "end": 33
+    },
+    {
+      "kind": "bteq_command",
+      "start": 35,
+      "end": 35
+    },
+    {
+      "kind": "bteq_command",
+      "start": 36,
+      "end": 36
+    }
+  ],
+  "transformations": [],
+  "schedule": {
+    "job": "route_revenue_daily",
+    "waits": [
+      "booking_item_member_attr"
+    ]
+  },
+  "reads": [
+    "table:DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR"
+  ],
+  "writes": [
+    "table:DM_MART.ROUTE_REVENUE_DAILY"
+  ],
+  "runtime_edges": [],
+  "columns": {
+    "FLIGHT_DATE": {
+      "type": "DATE"
+    },
+    "ROUTE": {
+      "type": "VARCHAR(7)",
+      "casespecific": false
+    },
+    "CABIN": {
+      "type": "CHAR(1)",
+      "casespecific": false
+    },
+    "TIER_CODE": {
+      "type": "CHAR(10)",
+      "casespecific": false
+    },
+    "BOOKINGS": {
+      "type": "INT"
+    },
+    "MEMBERS": {
+      "type": "INT"
+    },
+    "REVENUE": {
+      "type": "DECIMAL(14, 2)"
+    },
+    "LOAD_DT": {
+      "type": "DATE"
+    }
+  },
+  "source_columns": {
+    "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR": {
+      "BOOKING_ITEM_ID": {
+        "type": "VARCHAR(20)",
+        "casespecific": false
+      },
+      "PNR": {
+        "type": "CHAR(6)",
+        "casespecific": false
+      },
+      "MEMBER_ID": {
+        "type": "VARCHAR(40)",
+        "casespecific": false
+      },
+      "FLIGHT_DATE": {
+        "type": "DATE"
+      },
+      "ROUTE": {
+        "type": "VARCHAR(7)",
+        "casespecific": false
+      },
+      "CABIN": {
+        "type": "CHAR(1)",
+        "casespecific": false
+      },
+      "FARE_AMOUNT": {
+        "type": "DECIMAL(12, 2)"
+      },
+      "TIER_CODE": {
+        "type": "CHAR(10)",
+        "casespecific": false
+      },
+      "LOAD_DT": {
+        "type": "DATE"
+      }
+    }
+  },
+  "pii": [],
+  "level": 4,
+  "flags": [
+    "no_consumer"
+  ],
+  "consumers": [],
+  "upstream": [
+    {
+      "node": "table:DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR",
+      "level": 3,
+      "producers": [
+        "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:ADS_DOMAIN.MEMBER_TIER_HIST",
+      "level": 2,
+      "producers": [
+        "proc:ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:DM_ORDER.BOOKING_ITEM",
+      "level": 2,
+      "producers": [
+        "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM"
+      ],
+      "flags": [
+        "dynamic_sql_in_producer"
+      ]
+    },
+    {
+      "node": "table:LANDING.BOOKING_CANCEL_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_BOOKING_ITEM"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:LANDING.BOOKING_ITEM_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_BOOKING_ITEM"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:LANDING.MEMBER_TIER_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_MEMBER_TIER"
+      ],
+      "flags": []
+    },
+    {
+      "node": "external:file:BOOKING_EXTRACT",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "external_source"
+      ]
+    },
+    {
+      "node": "external:oracle:LOYALTY.MEMBER_TIER",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "external_source"
+      ]
+    },
+    {
+      "node": "table:REF.FX_RATE",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "no_producer_found"
+      ]
+    }
+  ],
+  "mapping": {
+    "table_context": [
+      "DELETE at lines 7-8",
+      "WHERE a.FLIGHT_DATE >= CURRENT_DATE - 7",
+      "GROUP BY a.FLIGHT_DATE, a.ROUTE, a.CABIN, COALESCE(TRIM(a.TIER_CODE), 'NONMEMBER')"
+    ],
+    "columns": [
+      {
+        "target_column": "FLIGHT_DATE",
+        "sources": [
+          "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR.FLIGHT_DATE"
+        ],
+        "rule": "a.FLIGHT_DATE",
+        "kind": "direct",
+        "steps": [],
+        "context": [],
+        "start": 11,
+        "end": 32,
+        "target_table": "DM_MART.ROUTE_REVENUE_DAILY",
+        "producer": "script:teradata-informatica-repo:bteq/route_revenue_daily.bteq",
+        "repo": "teradata-informatica-repo",
+        "path": "bteq/route_revenue_daily.bteq"
+      },
+      {
+        "target_column": "ROUTE",
+        "sources": [
+          "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR.ROUTE"
+        ],
+        "rule": "a.ROUTE",
+        "kind": "direct",
+        "steps": [],
+        "context": [],
+        "start": 11,
+        "end": 32,
+        "target_table": "DM_MART.ROUTE_REVENUE_DAILY",
+        "producer": "script:teradata-informatica-repo:bteq/route_revenue_daily.bteq",
+        "repo": "teradata-informatica-repo",
+        "path": "bteq/route_revenue_daily.bteq"
+      },
+      {
+        "target_column": "CABIN",
+        "sources": [
+          "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR.CABIN"
+        ],
+        "rule": "a.CABIN",
+        "kind": "direct",
+        "steps": [],
+        "context": [],
+        "start": 11,
+        "end": 32,
+        "target_table": "DM_MART.ROUTE_REVENUE_DAILY",
+        "producer": "script:teradata-informatica-repo:bteq/route_revenue_daily.bteq",
+        "repo": "teradata-informatica-repo",
+        "path": "bteq/route_revenue_daily.bteq"
+      },
+      {
+        "target_column": "TIER_CODE",
+        "sources": [
+          "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR.TIER_CODE"
+        ],
+        "rule": "COALESCE(TRIM(a.TIER_CODE), 'NONMEMBER')",
+        "kind": "derived",
+        "steps": [],
+        "context": [],
+        "start": 11,
+        "end": 32,
+        "target_table": "DM_MART.ROUTE_REVENUE_DAILY",
+        "producer": "script:teradata-informatica-repo:bteq/route_revenue_daily.bteq",
+        "repo": "teradata-informatica-repo",
+        "path": "bteq/route_revenue_daily.bteq"
+      },
+      {
+        "target_column": "BOOKINGS",
+        "sources": [
+          "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR.*"
+        ],
+        "rule": "COUNT(*)",
+        "kind": "derived",
+        "steps": [],
+        "context": [],
+        "start": 11,
+        "end": 32,
+        "target_table": "DM_MART.ROUTE_REVENUE_DAILY",
+        "producer": "script:teradata-informatica-repo:bteq/route_revenue_daily.bteq",
+        "repo": "teradata-informatica-repo",
+        "path": "bteq/route_revenue_daily.bteq"
+      },
+      {
+        "target_column": "MEMBERS",
+        "sources": [
+          "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR.MEMBER_ID"
+        ],
+        "rule": "COUNT(DISTINCT a.MEMBER_ID)",
+        "kind": "derived",
+        "steps": [],
+        "context": [],
+        "start": 11,
+        "end": 32,
+        "target_table": "DM_MART.ROUTE_REVENUE_DAILY",
+        "producer": "script:teradata-informatica-repo:bteq/route_revenue_daily.bteq",
+        "repo": "teradata-informatica-repo",
+        "path": "bteq/route_revenue_daily.bteq"
+      },
+      {
+        "target_column": "REVENUE",
+        "sources": [
+          "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR.FARE_AMOUNT"
+        ],
+        "rule": "SUM(a.FARE_AMOUNT)",
+        "kind": "derived",
+        "steps": [],
+        "context": [],
+        "start": 11,
+        "end": 32,
+        "target_table": "DM_MART.ROUTE_REVENUE_DAILY",
+        "producer": "script:teradata-informatica-repo:bteq/route_revenue_daily.bteq",
+        "repo": "teradata-informatica-repo",
+        "path": "bteq/route_revenue_daily.bteq"
+      },
+      {
+        "target_column": "LOAD_DT",
+        "sources": [],
+        "rule": "CURRENT_DATE",
+        "kind": "system",
+        "steps": [],
+        "context": [],
+        "start": 11,
+        "end": 32,
+        "target_table": "DM_MART.ROUTE_REVENUE_DAILY",
+        "producer": "script:teradata-informatica-repo:bteq/route_revenue_daily.bteq",
+        "repo": "teradata-informatica-repo",
+        "path": "bteq/route_revenue_daily.bteq"
+      }
+    ]
+  }
+}

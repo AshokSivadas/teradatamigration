@@ -148,13 +148,26 @@ def _kind(expr: exp.Expression, sources, ok) -> str:
     return "derived"
 
 
+def _row_tables(sel, ctes) -> list[tuple[str, str]]:
+    out = []
+    for alias, s in _scope(sel, ctes).items():
+        if s[0] == "table":
+            out.append((s[1], "*"))
+    return out
+
+
 def _row(target_col, expr, sel, ctes, ddl, known_cols, st):
     body = expr.unalias() if isinstance(expr, exp.Alias) else expr
     sources, steps, ctx, ok = _resolve_expr(body, sel, ctes, ddl, known_cols)
+    kind = _kind(body, sources, ok)
+    if kind == "direct" and steps:
+        kind = "derived"
+    if kind == "system" and body.find(exp.AggFunc) is not None:     # COUNT(*): counts source rows
+        sources, kind = _row_tables(sel, ctes), "derived"
     return {"target_column": target_col, "sources": [f"{t}.{c}" for t, c in sources],
-            "rule": body.sql("teradata"), "kind": _kind(body, sources, ok), "steps": steps, "context": ctx,
+            "rule": body.sql("teradata"), "kind": kind, "steps": steps, "context": ctx,
             "start": st["start"], "end": st["end"], "_src": sources,
-            "_bare": isinstance(body, exp.Column)}
+            "_bare": isinstance(body, exp.Column), "_stmt": st.get("type")}
 
 
 # --------------------------------------------------------------------------- statements
@@ -225,8 +238,13 @@ def map_statement(st: dict, ddl: dict, known_cols: dict) -> tuple[str | None, li
         rows = list(by_col.values())
 
     elif isinstance(tree, exp.Update):
-        sel = exp.select("*").from_(tree.this)
-        for j in tree.args.get("from") and [tree.args["from"].this] or []:
+        frm = tree.args.get("from") or tree.args.get("from_")
+        froms = []
+        if frm is not None:
+            froms = [frm.this] + [j.this for j in (tree.args.get("joins") or [])]
+            froms += [x for x in frm.find_all(exp.Table) if x not in froms]
+        sel = exp.select("*").from_(froms[0] if froms else tree.this)
+        for j in froms[1:]:
             sel = sel.join(j)
         for eq in tree.expressions:
             rows.append(_row(eq.this.name.upper(), eq.expression, sel, ctes, ddl, known_cols, st))
@@ -279,8 +297,12 @@ def map_code(obj: dict, ddl: dict) -> dict[str, dict]:
             prev = entry["cols"].get(r["target_column"])
             if prev is None:
                 entry["cols"][r["target_column"]] = r
+            elif prev.get("_stmt") == "UPDATE" and r.get("_stmt") != "UPDATE":
+                r["steps"].append(f"also set by UPDATE at lines {prev['start']}-{prev['end']}: {prev['rule']}")
+                entry["cols"][r["target_column"]] = r
             elif prev["rule"] != r["rule"]:
-                prev["steps"].append(f"also set at lines {r['start']}-{r['end']}: {r['rule']}")
+                verb = "UPDATE" if r.get("_stmt") == "UPDATE" else "also set"
+                prev["steps"].append(f"{verb} at lines {r['start']}-{r['end']}: {r['rule']}")
         entry["context"] += [c for c in tctx if c not in entry["context"]]
     return out
 
@@ -311,6 +333,8 @@ def _expand_vt(row: dict, vt: dict, internal: set, depth: int = 0) -> None:
             if (t, c) not in new_src:
                 new_src.append((t, c))
     if changed:
+        if row["kind"] == "direct" and any(not x.startswith(("also set", "UPDATE at")) for x in row["steps"]):
+            row["kind"] = "derived"
         row["_src"] = new_src
         row["sources"] = [f"{t}.{c}" for t, c in new_src]
         if row["kind"] == "system" and new_src:
@@ -318,28 +342,39 @@ def _expand_vt(row: dict, vt: dict, internal: set, depth: int = 0) -> None:
         _expand_vt(row, vt, internal, depth + 1)
 
 
-def finish_rows(table: str, mapped: dict | None, ddl_cols: dict, producer: dict) -> list[dict]:
-    """Rows in DDL column order, plus DDL columns that are never written (not_loaded).
-    With no mapping at all (a view, or a producer named in overrides/lineage.yaml) columns are 'unmapped'."""
-    missing = "unmapped" if mapped is None else "not_loaded"
-    mapped = mapped or {"cols": {}, "context": []}
-    cols = mapped["cols"]
-    order = list(ddl_cols) + [c for c in cols if c not in ddl_cols]
-    rows = []
-    for c in order:
-        r = cols.get(c)
-        if r is None:
-            if c == "*":
-                continue
-            r = {"target_column": c, "sources": [], "rule": "", "kind": missing, "steps": [], "context": [],
-                 "start": None, "end": None}
-        rows.append({k: v for k, v in r.items() if not k.startswith("_")})
-    if "*" in cols:
-        rows.append({k: v for k, v in cols["*"].items() if not k.startswith("_")})
-    for r in rows:
-        r.update({"target_table": table, "producer": producer.get("id"), "repo": producer.get("repo"),
-                  "path": producer.get("path")})
-    return rows
+def clean_row(r: dict, table: str, producer: dict) -> dict:
+    out = {k: v for k, v in r.items() if not k.startswith("_")}
+    out.update({"target_table": table, "producer": producer.get("id"), "repo": producer.get("repo"),
+                "path": producer.get("path")})
+    return out
+
+
+def combine(table: str, per_producer: list[tuple[dict, dict | None]], ddl_cols: dict) -> dict:
+    """Merge the mappings of every producer of one table.
+    per_producer: [(producer object, mapped or None)], main producer first.
+    Columns no producer writes are not_loaded; with no mappable producer at all they are unmapped."""
+    rows, context, covered = [], [], set()
+    many = len(per_producer) > 1
+    for obj, mapped in per_producer:
+        if mapped is None:
+            continue
+        tag = f"[{obj['name']}] " if many else ""
+        context += [tag + c for c in mapped.get("context", [])]
+        cols = mapped["cols"]
+        order = [c for c in ddl_cols if c in cols] + [c for c in cols if c not in ddl_cols]
+        for c in order:
+            rows.append(clean_row(cols[c], table, obj))
+            covered.add(c)
+    mappable = any(m is not None for _, m in per_producer)
+    main = per_producer[0][0]
+    for c in ddl_cols:
+        if c not in covered:
+            rows.append(clean_row({"target_column": c, "sources": [], "rule": "",
+                                   "kind": "not_loaded" if mappable else "unmapped",
+                                   "steps": [], "context": [], "start": None, "end": None}, table, main))
+    pos = {c: i for i, c in enumerate(list(ddl_cols))}
+    rows.sort(key=lambda r: (pos.get(r["target_column"], len(pos)), r["producer"] != main["id"]))
+    return {"table_context": context, "columns": rows}
 
 
 def table_context(mapped: dict | None) -> list[str]:

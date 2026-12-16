@@ -1,0 +1,358 @@
+{
+  "object_id": "table:DM_LOYALTY.POINTS_BALANCE",
+  "source_refs": {
+    "teradata-informatica-repo": "HEAD@10c3516"
+  },
+  "producer": {
+    "id": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+    "type": "stored_procedure",
+    "file": "procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql",
+    "repo": "teradata-informatica-repo",
+    "name": "DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+    "lines": 86,
+    "chain": [
+      "teradata-informatica-repo:azkaban/sp_load_points_ledger.job",
+      "teradata-informatica-repo:bteq/call_sp_load_points_ledger.bteq",
+      "teradata-informatica-repo:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql"
+    ]
+  },
+  "other_producers": [],
+  "statements": [
+    {
+      "kind": "sql",
+      "start": 23,
+      "end": 27,
+      "type": "INSERT_VALUES",
+      "target": "ETL_CTRL.JOB_RUN_LOG",
+      "sources": []
+    },
+    {
+      "kind": "sql",
+      "start": 32,
+      "end": 52,
+      "type": "INSERT",
+      "target": "DM_LOYALTY.POINTS_LEDGER",
+      "sources": [
+        "ADS_DOMAIN.MEMBER",
+        "LANDING.POINTS_TXN_RAW"
+      ]
+    },
+    {
+      "kind": "sql",
+      "start": 57,
+      "end": 77,
+      "type": "MERGE",
+      "target": "DM_LOYALTY.POINTS_BALANCE",
+      "sources": [
+        "DM_LOYALTY.POINTS_LEDGER"
+      ]
+    },
+    {
+      "kind": "sql",
+      "start": 81,
+      "end": 85,
+      "type": "INSERT_VALUES",
+      "target": "ETL_CTRL.JOB_RUN_LOG",
+      "sources": []
+    }
+  ],
+  "transformations": [],
+  "schedule": {
+    "job": "sp_load_points_ledger",
+    "waits": [
+      "sp_load_member"
+    ]
+  },
+  "reads": [
+    "table:DM_LOYALTY.POINTS_LEDGER"
+  ],
+  "writes": [
+    "table:DM_LOYALTY.POINTS_BALANCE"
+  ],
+  "runtime_edges": [],
+  "columns": {
+    "MEMBER_ID": {
+      "type": "VARCHAR(40)",
+      "casespecific": false
+    },
+    "POINTS_BALANCE": {
+      "type": "INT"
+    },
+    "POINTS_EARNED_12M": {
+      "type": "INT"
+    },
+    "LAST_TXN_DATE": {
+      "type": "DATE"
+    },
+    "UPDATED_TS": {
+      "type": "TIMESTAMP(0)"
+    }
+  },
+  "source_columns": {
+    "DM_LOYALTY.POINTS_LEDGER": {
+      "LEDGER_ID": {
+        "type": "VARCHAR(40)",
+        "casespecific": false
+      },
+      "MEMBER_ID": {
+        "type": "VARCHAR(40)",
+        "casespecific": false
+      },
+      "TXN_DATE": {
+        "type": "DATE"
+      },
+      "TXN_TYPE": {
+        "type": "VARCHAR(10)",
+        "casespecific": false
+      },
+      "POINTS": {
+        "type": "INT"
+      },
+      "SOURCE_SYSTEM": {
+        "type": "VARCHAR(10)",
+        "casespecific": false
+      },
+      "SOURCE_REF": {
+        "type": "VARCHAR(40)",
+        "casespecific": false
+      },
+      "LOAD_TS": {
+        "type": "TIMESTAMP(0)"
+      }
+    }
+  },
+  "pii": [
+    "MEMBER_ID"
+  ],
+  "level": 4,
+  "flags": [],
+  "consumers": [
+    "proc:DM_MART.SP_BUILD_MEMBER_360"
+  ],
+  "upstream": [
+    {
+      "node": "table:DM_LOYALTY.POINTS_LEDGER",
+      "level": 3,
+      "producers": [
+        "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+        "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER"
+      ],
+      "flags": [
+        "multiple_producers",
+        "incremental"
+      ]
+    },
+    {
+      "node": "table:ADS_DOMAIN.MEMBER",
+      "level": 2,
+      "producers": [
+        "proc:ADS_DOMAIN.SP_LOAD_MEMBER"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:ADS_DOMAIN.MEMBER_TIER_HIST",
+      "level": 2,
+      "producers": [
+        "proc:ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:DM_ORDER.BOOKING_ITEM",
+      "level": 2,
+      "producers": [
+        "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM"
+      ],
+      "flags": [
+        "dynamic_sql_in_producer"
+      ]
+    },
+    {
+      "node": "table:LANDING.BOOKING_CANCEL_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_BOOKING_ITEM"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:LANDING.BOOKING_ITEM_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_BOOKING_ITEM"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:LANDING.MEMBER_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_MEMBER"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:LANDING.MEMBER_TIER_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_MEMBER_TIER"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:LANDING.POINTS_TXN_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_POINTS_TXN"
+      ],
+      "flags": []
+    },
+    {
+      "node": "external:file:BOOKING_EXTRACT",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "external_source"
+      ]
+    },
+    {
+      "node": "external:oracle:LOYALTY.MEMBER",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "external_source"
+      ]
+    },
+    {
+      "node": "external:oracle:LOYALTY.MEMBER_TIER",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "external_source"
+      ]
+    },
+    {
+      "node": "external:oracle:LOYALTY.POINTS_TXN",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "external_source"
+      ]
+    },
+    {
+      "node": "table:REF.FX_RATE",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "no_producer_found"
+      ]
+    }
+  ],
+  "mapping": {
+    "table_context": [
+      "MERGE ON b.MEMBER_ID = s.MEMBER_ID"
+    ],
+    "columns": [
+      {
+        "target_column": "MEMBER_ID",
+        "sources": [
+          "DM_LOYALTY.POINTS_LEDGER.MEMBER_ID"
+        ],
+        "rule": "s.MEMBER_ID",
+        "kind": "direct",
+        "steps": [],
+        "context": [
+          "MERGE insert",
+          "S: GROUP BY l.MEMBER_ID"
+        ],
+        "start": 57,
+        "end": 77,
+        "target_table": "DM_LOYALTY.POINTS_BALANCE",
+        "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql"
+      },
+      {
+        "target_column": "POINTS_BALANCE",
+        "sources": [
+          "DM_LOYALTY.POINTS_LEDGER.POINTS"
+        ],
+        "rule": "s.POINTS_BALANCE",
+        "kind": "derived",
+        "steps": [
+          "S.POINTS_BALANCE = SUM(l.POINTS)"
+        ],
+        "context": [
+          "MERGE update and insert",
+          "S: GROUP BY l.MEMBER_ID"
+        ],
+        "start": 57,
+        "end": 77,
+        "target_table": "DM_LOYALTY.POINTS_BALANCE",
+        "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql"
+      },
+      {
+        "target_column": "POINTS_EARNED_12M",
+        "sources": [
+          "DM_LOYALTY.POINTS_LEDGER.POINTS",
+          "DM_LOYALTY.POINTS_LEDGER.TXN_DATE"
+        ],
+        "rule": "s.POINTS_EARNED_12M",
+        "kind": "derived",
+        "steps": [
+          "S.POINTS_EARNED_12M = SUM(CASE WHEN l.TXN_DATE > P_RUN_DATE - 365 AND l.POINTS > 0 THEN l.POINTS ELSE 0 END)"
+        ],
+        "context": [
+          "MERGE update and insert",
+          "S: GROUP BY l.MEMBER_ID"
+        ],
+        "start": 57,
+        "end": 77,
+        "target_table": "DM_LOYALTY.POINTS_BALANCE",
+        "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql"
+      },
+      {
+        "target_column": "LAST_TXN_DATE",
+        "sources": [
+          "DM_LOYALTY.POINTS_LEDGER.TXN_DATE"
+        ],
+        "rule": "s.LAST_TXN_DATE",
+        "kind": "derived",
+        "steps": [
+          "S.LAST_TXN_DATE = MAX(l.TXN_DATE)"
+        ],
+        "context": [
+          "MERGE update and insert",
+          "S: GROUP BY l.MEMBER_ID"
+        ],
+        "start": 57,
+        "end": 77,
+        "target_table": "DM_LOYALTY.POINTS_BALANCE",
+        "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql"
+      },
+      {
+        "target_column": "UPDATED_TS",
+        "sources": [],
+        "rule": "CURRENT_TIMESTAMP(0)",
+        "kind": "system",
+        "steps": [],
+        "context": [
+          "MERGE update and insert"
+        ],
+        "start": 57,
+        "end": 77,
+        "target_table": "DM_LOYALTY.POINTS_BALANCE",
+        "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql"
+      }
+    ]
+  }
+}

@@ -1,0 +1,246 @@
+{
+  "object_id": "table:LANDING.POINTS_TXN_RAW",
+  "source_refs": {
+    "teradata-informatica-repo": "HEAD@10c3516"
+  },
+  "producer": {
+    "id": "infa:LANDING.m_LND_POINTS_TXN",
+    "type": "informatica",
+    "file": "informatica/wf_LND_LOYALTY_DAILY.xml",
+    "repo": "teradata-informatica-repo",
+    "name": "m_LND_POINTS_TXN",
+    "lines": 224,
+    "chain": [
+      "teradata-informatica-repo:azkaban/infa_wf_lnd_loyalty_daily.job",
+      "teradata-informatica-repo:informatica/wf_LND_LOYALTY_DAILY.xml#wf_LND_LOYALTY_DAILY",
+      "teradata-informatica-repo:informatica/wf_LND_LOYALTY_DAILY.xml#s_m_LND_POINTS_TXN",
+      "teradata-informatica-repo:informatica/wf_LND_LOYALTY_DAILY.xml#m_LND_POINTS_TXN"
+    ],
+    "start": 114,
+    "end": 191
+  },
+  "other_producers": [],
+  "statements": [],
+  "transformations": [
+    {
+      "name": "SQ_POINTS_TXN",
+      "type": "Source Qualifier",
+      "start": 115,
+      "end": 125
+    },
+    {
+      "name": "FIL_POINTS_TXN",
+      "type": "Filter",
+      "filter": "TXN_STATUS = 'POSTED'",
+      "start": 126,
+      "end": 135
+    },
+    {
+      "name": "EXP_POINTS_TXN",
+      "type": "Expression",
+      "expressions": {
+        "o_TXN_ID": "TXN_ID",
+        "o_MEMBER_ID": "LTRIM(RTRIM(MEMBER_NO))",
+        "o_TXN_TYPE": "DECODE(TXN_CD, 'E', 'EARN', 'R', 'BURN', 'A', 'ADJUST', 'OTHER')",
+        "o_POINTS": "TO_INTEGER(PTS)",
+        "o_TXN_TS": "TXN_DTTM",
+        "o_PARTNER_CODE": "IIF(ISNULL(PARTNER), NULL, UPPER(PARTNER))",
+        "o_BATCH_ID": "$$BATCH_ID",
+        "o_LOAD_TS": "SESSSTARTTIME"
+      },
+      "start": 136,
+      "end": 152
+    }
+  ],
+  "schedule": {
+    "job": "infa_wf_lnd_loyalty_daily",
+    "waits": []
+  },
+  "reads": [
+    "external:oracle:LOYALTY.POINTS_TXN"
+  ],
+  "writes": [
+    "table:LANDING.POINTS_TXN_RAW"
+  ],
+  "runtime_edges": [],
+  "columns": {
+    "TXN_ID": {
+      "type": "VARCHAR(30)",
+      "casespecific": false
+    },
+    "MEMBER_ID": {
+      "type": "VARCHAR(40)",
+      "casespecific": false
+    },
+    "TXN_TYPE": {
+      "type": "VARCHAR(10)",
+      "casespecific": false
+    },
+    "POINTS": {
+      "type": "INT"
+    },
+    "TXN_TS": {
+      "type": "TIMESTAMP(0)"
+    },
+    "PARTNER_CODE": {
+      "type": "VARCHAR(10)",
+      "casespecific": false
+    },
+    "BATCH_ID": {
+      "type": "INT"
+    },
+    "LOAD_TS": {
+      "type": "TIMESTAMP(0)"
+    }
+  },
+  "source_columns": {},
+  "pii": [
+    "MEMBER_ID"
+  ],
+  "level": 1,
+  "flags": [],
+  "consumers": [
+    "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER"
+  ],
+  "upstream": [
+    {
+      "node": "external:oracle:LOYALTY.POINTS_TXN",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "external_source"
+      ]
+    }
+  ],
+  "mapping": {
+    "table_context": [
+      "FIL_POINTS_TXN: filter TXN_STATUS = 'POSTED'"
+    ],
+    "columns": [
+      {
+        "target_column": "TXN_ID",
+        "sources": [
+          "external:oracle:LOYALTY.POINTS_TXN.TXN_ID"
+        ],
+        "rule": "external:oracle:LOYALTY.POINTS_TXN.TXN_ID",
+        "kind": "direct",
+        "steps": [],
+        "context": [],
+        "start": 114,
+        "end": 191,
+        "target_table": "LANDING.POINTS_TXN_RAW",
+        "producer": "infa:LANDING.m_LND_POINTS_TXN",
+        "repo": "teradata-informatica-repo",
+        "path": "informatica/wf_LND_LOYALTY_DAILY.xml"
+      },
+      {
+        "target_column": "MEMBER_ID",
+        "sources": [
+          "external:oracle:LOYALTY.POINTS_TXN.MEMBER_NO"
+        ],
+        "rule": "LTRIM(RTRIM(MEMBER_NO))",
+        "kind": "derived",
+        "steps": [],
+        "context": [],
+        "start": 114,
+        "end": 191,
+        "target_table": "LANDING.POINTS_TXN_RAW",
+        "producer": "infa:LANDING.m_LND_POINTS_TXN",
+        "repo": "teradata-informatica-repo",
+        "path": "informatica/wf_LND_LOYALTY_DAILY.xml"
+      },
+      {
+        "target_column": "TXN_TYPE",
+        "sources": [
+          "external:oracle:LOYALTY.POINTS_TXN.TXN_CD"
+        ],
+        "rule": "DECODE(TXN_CD, 'E', 'EARN', 'R', 'BURN', 'A', 'ADJUST', 'OTHER')",
+        "kind": "derived",
+        "steps": [],
+        "context": [],
+        "start": 114,
+        "end": 191,
+        "target_table": "LANDING.POINTS_TXN_RAW",
+        "producer": "infa:LANDING.m_LND_POINTS_TXN",
+        "repo": "teradata-informatica-repo",
+        "path": "informatica/wf_LND_LOYALTY_DAILY.xml"
+      },
+      {
+        "target_column": "POINTS",
+        "sources": [
+          "external:oracle:LOYALTY.POINTS_TXN.PTS"
+        ],
+        "rule": "TO_INTEGER(PTS)",
+        "kind": "derived",
+        "steps": [],
+        "context": [],
+        "start": 114,
+        "end": 191,
+        "target_table": "LANDING.POINTS_TXN_RAW",
+        "producer": "infa:LANDING.m_LND_POINTS_TXN",
+        "repo": "teradata-informatica-repo",
+        "path": "informatica/wf_LND_LOYALTY_DAILY.xml"
+      },
+      {
+        "target_column": "TXN_TS",
+        "sources": [
+          "external:oracle:LOYALTY.POINTS_TXN.TXN_DTTM"
+        ],
+        "rule": "external:oracle:LOYALTY.POINTS_TXN.TXN_DTTM",
+        "kind": "direct",
+        "steps": [],
+        "context": [],
+        "start": 114,
+        "end": 191,
+        "target_table": "LANDING.POINTS_TXN_RAW",
+        "producer": "infa:LANDING.m_LND_POINTS_TXN",
+        "repo": "teradata-informatica-repo",
+        "path": "informatica/wf_LND_LOYALTY_DAILY.xml"
+      },
+      {
+        "target_column": "PARTNER_CODE",
+        "sources": [
+          "external:oracle:LOYALTY.POINTS_TXN.PARTNER"
+        ],
+        "rule": "IIF(ISNULL(PARTNER), NULL, UPPER(PARTNER))",
+        "kind": "derived",
+        "steps": [],
+        "context": [],
+        "start": 114,
+        "end": 191,
+        "target_table": "LANDING.POINTS_TXN_RAW",
+        "producer": "infa:LANDING.m_LND_POINTS_TXN",
+        "repo": "teradata-informatica-repo",
+        "path": "informatica/wf_LND_LOYALTY_DAILY.xml"
+      },
+      {
+        "target_column": "BATCH_ID",
+        "sources": [],
+        "rule": "$$BATCH_ID",
+        "kind": "system",
+        "steps": [],
+        "context": [],
+        "start": 114,
+        "end": 191,
+        "target_table": "LANDING.POINTS_TXN_RAW",
+        "producer": "infa:LANDING.m_LND_POINTS_TXN",
+        "repo": "teradata-informatica-repo",
+        "path": "informatica/wf_LND_LOYALTY_DAILY.xml"
+      },
+      {
+        "target_column": "LOAD_TS",
+        "sources": [],
+        "rule": "SESSSTARTTIME",
+        "kind": "system",
+        "steps": [],
+        "context": [],
+        "start": 114,
+        "end": 191,
+        "target_table": "LANDING.POINTS_TXN_RAW",
+        "producer": "infa:LANDING.m_LND_POINTS_TXN",
+        "repo": "teradata-informatica-repo",
+        "path": "informatica/wf_LND_LOYALTY_DAILY.xml"
+      }
+    ]
+  }
+}
