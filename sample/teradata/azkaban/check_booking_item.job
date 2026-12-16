@@ -1,0 +1,3 @@
+type=command
+command=sh sample/teradata/scripts/check_job_run_log.sh SP_LOAD_BOOKING_ITEM
+dependencies=sp_load_booking_item

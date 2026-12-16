@@ -1,0 +1,11 @@
+.LOGON ${TD_HOST}/${TD_USER},${TD_PASSWORD};
+.SET ERROROUT STDOUT;
+
+/* Runs DM_ORDER.SP_LOAD_BOOKING_ITEM for one batch.
+   BATCH_ID and RUN_DATE are substituted by the calling shell script. */
+
+CALL DM_ORDER.SP_LOAD_BOOKING_ITEM(${BATCH_ID}, DATE '${RUN_DATE}', P_STATUS, P_ROW_COUNT);
+.IF ERRORCODE <> 0 THEN .QUIT 8;
+
+.LOGOFF;
+.QUIT 0;
