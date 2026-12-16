@@ -12,6 +12,7 @@ first clean reconciliation run. See [sample/RUN_LOG.md](sample/RUN_LOG.md).
 ```text
 mig/                     coordinator and tools
   cli.py                 the mig commands (step order, gates, decisions)
+  correct.py             mig correct: checked, previewed changes to overrides/overrides.yaml
   scanner/               estate scan: every repo in config.yaml -> one lineage graph
     estate.py            inventory, graph, levels, flags, records, diff
     mapping.py           column mapping (source-to-target) for BTEQ and procedures
@@ -31,6 +32,9 @@ schemas/                 discovery and analysis record formats
 .claude/skills/teradata-to-pyspark/SKILL.md   shared conversion rules
 .claude/skills/scan/SKILL.md                  /scan: run the estate scan and explain it
 .claude/skills/register/SKILL.md              /register: put scanned tables into the workflow
+.claude/skills/override/SKILL.md              /override: record a person's correction to discovery
+.claude/hooks/, .claude/settings.json         block agents from editing files owned by mig commands
+.github/CODEOWNERS                            owners who must review overrides, schemas, config, hooks
 overrides/overrides.yaml the one file of human corrections to discovery, read by /scan
 estate/                  scan outputs: inventory.csv, tables.csv, mapping.csv, column_lineage.csv, graph.json, scan_diff.json
 sample/teradata/         copy of teradata-informatica-repo, used by the tests
@@ -49,7 +53,7 @@ python -m venv .venv
 source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 git clone https://github.com/AshokSivadas/teradata-informatica-repo ../teradata-informatica-repo
-python -m pytest -q tests output     # 38 tests; Spark tests need Java
+python -m pytest -q tests output     # 65 tests; Spark tests need Java
 ```
 
 ## Migrate one table
@@ -109,7 +113,8 @@ flags tables written in Teradata whose loader is not in the code).
 | `/scan` | the code, `config.yaml`, `overrides/overrides.yaml` | builds the graph, applies the overrides, writes `scan.json` |
 | `register` | one `scan.json` | checks it against `schemas/discovery.schema.json`; if valid, writes `discovery.json` and sets the table to `discovered` |
 
-`overrides/overrides.yaml` has three sections: `sources` (tables confirmed as true sources), `edges`
+Corrections are made with `python -m mig correct` (or `/override`), which previews the impact before
+writing. `overrides/overrides.yaml` has three sections: `sources` (tables confirmed as true sources), `edges`
 (loaders outside the scanned code) and `tables` (one table's `add_reads`, `remove_reads`, `add_pii`).
 Every entry needs `author` and `reason`; `/scan` refuses the file otherwise. What it can and cannot
 change is listed in [overrides/README.md](overrides/README.md). Table corrections change the
@@ -130,7 +135,7 @@ python -m mig reconcile DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR --old sample/out/old 
 | --- | --- |
 | Agent missed something | `python -m mig analyse <TABLE> --note "..."`, then `/analyse` again |
 | You disagree with the decision | `python -m mig override <TABLE> disposition=RETIRE --as <you> --reason "..."` |
-| Discovery got a fact wrong | Add it to `overrides/overrides.yaml` (with author and reason), run `/scan`, then register again |
+| Discovery got a fact wrong | `python -m mig correct ...` (or `/override`): preview, `--apply`, `/scan`, then register again |
 | `register` refused a record | Fix the scanner (shape bug) or `overrides/overrides.yaml` (wrong fact), run `/scan`; never edit `scan.json` |
 | Generated code is wrong | Edit and commit it; create `.human_edited` in its folder |
 | The mistake will repeat | Add a numbered rule to `.claude/skills/teradata-to-pyspark/SKILL.md` |

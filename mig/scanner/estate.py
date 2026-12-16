@@ -387,7 +387,7 @@ def resolve_tables(objects: dict, edges: list[dict], ddl: dict, overrides: dict,
         if objects.get(n, {}).get("kind") == "infa_session":
             stack.extend(objects[n].get("calls", []))
 
-    declared = {_t(s) for s in overrides.get("sources", []) or []}
+    declared = {_t(x["table"] if isinstance(x, dict) else x) for x in overrides.get("sources", []) or []}
     tables = {}
     for t in nodes:
         prods = sorted(producers.get(t, ()))
@@ -601,7 +601,7 @@ class OverrideError(ValueError):
 def load_overrides(path: Path) -> dict:
     """overrides/overrides.yaml: the one place people correct what the scan cannot see in the code.
 
-      sources: [SCHEMA.T, ...]                        tables confirmed as true sources
+      sources: [{table, author, reason}]                tables confirmed as true sources
       edges:   [{producer, writes, reads, author, reason}]   loaders outside the scanned code
       tables:  {SCHEMA.T: {add_reads, remove_reads, add_pii, author, reason}}   one table's facts
 
@@ -609,7 +609,18 @@ def load_overrides(path: Path) -> dict:
     if not path.exists():
         return {}
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    return check_overrides(data, str(path))
+
+
+def check_overrides(data: dict, where: str = "overrides") -> dict:
     problems = [f"unknown section '{k}'" for k in data if k not in OVERRIDE_KEYS]
+    for i, x in enumerate(data.get("sources") or []):
+        if not isinstance(x, dict):
+            problems.append(f"sources[{i}]: write it as {{table, author, reason}}")
+            continue
+        for k in ("table", "author", "reason"):
+            if not x.get(k):
+                problems.append(f"sources[{i}]: '{k}' is required")
     for i, e in enumerate(data.get("edges") or []):
         for k in ("producer", "writes", "author", "reason"):
             if not e.get(k):
@@ -621,18 +632,19 @@ def load_overrides(path: Path) -> dict:
         problems += [f"tables.{t}: unknown key '{k}'" for k in o if k not in TABLE_KEYS]
         problems += [f"tables.{t}: '{k}' is required" for k in ("author", "reason") if not o.get(k)]
     if problems:
-        raise OverrideError(f"{path} refused:\n  " + "\n  ".join(problems))
+        raise OverrideError(f"{where} refused:\n  " + "\n  ".join(problems))
     return data
 
 
 # ----------------------------------------------------------------------------------- run
 def run(cfg: dict, base: Path, estate_dir: Path, records_dir: Path,
         columns_csv: Path | None = None, usage_csv: Path | None = None, dbql_csv: Path | None = None,
-        write: bool = True) -> dict:
+        write: bool = True, overrides_data: dict | None = None) -> dict:
     repos = repos_to_scan(cfg, base)
     if not repos:
         raise ValueError("no repositories to scan: add them under 'repos' in config.yaml")
-    overrides = load_overrides(base / "overrides" / "overrides.yaml")
+    overrides = (check_overrides(overrides_data) if overrides_data is not None
+                 else load_overrides(base / "overrides" / "overrides.yaml"))
 
     files = [f for r in repos for f in inventory(r)]
     commits = {r["name"]: git_commit(r["path"]) for r in repos}

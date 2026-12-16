@@ -204,3 +204,95 @@ def test_register_by_table_name_several_at_once(tmp_path, monkeypatch, capsys):
     with pytest.raises(SystemExit):
         main(["register", "REF.FX_RATE"])                       # no producer: no record
     assert "run /scan first" in capsys.readouterr().err
+
+
+# --------------------------------------------------------------------------- mig correct and the hooks
+def _workspace(tmp_path, monkeypatch):
+    from mig.cli import main
+    shutil.copytree(SAMPLE, tmp_path / "td")
+    (tmp_path / "config.yaml").write_text(yaml.safe_dump({"repos": {"td": {"path": "td"}}}))
+    monkeypatch.chdir(tmp_path)
+    main(["init"]); main(["scan", "--as", "tester"])
+    return main
+
+
+def test_correct_previews_then_applies_with_author(tmp_path, monkeypatch, capsys):
+    main = _workspace(tmp_path, monkeypatch)
+    capsys.readouterr()
+    args = ["correct", "REF.FX_RATE", "loaded_by", "treasury_fx_feed", "--reason", "loaded by the treasury feed",
+            "--as", "ashok"]
+    main(args)
+    out = capsys.readouterr().out
+    assert "writes: manual:treasury_fx_feed -> table:REF.FX_RATE" in out and "Nothing written" in out
+    assert not (tmp_path / "overrides/overrides.yaml").exists()
+    main(args + ["--apply"])
+    data = yaml.safe_load((tmp_path / "overrides/overrides.yaml").read_text())
+    assert data["edges"] == [{"producer": "treasury_fx_feed", "writes": "REF.FX_RATE", "author": "ashok",
+                              "reason": "loaded by the treasury feed"}]
+    main(["scan", "--as", "tester"])
+    t = json.loads((tmp_path / "estate/graph.json").read_text())["tables"]["table:REF.FX_RATE"]
+    assert t["producers"] == ["manual:treasury_fx_feed"]
+    with pytest.raises(SystemExit):
+        main(args + ["--apply"])                                     # same correction twice
+    assert "already recorded" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("args, message", [
+    (["DM_MART.MEMBER_360", "change_level", "3"], "is not a correction"),
+    (["DM_MART.MEMBER_360", "add_pii", "NAME"], "has no column NAME"),
+    (["DM_MART.MEMBER_360", "add_pii", "FULL_NAME", "--reason", "pii"], "reason of at least"),
+    (["DM_MART.MEMBER_360", "source"], "it is not a source"),
+    (["DM_MART.MEMBER_360", "remove_reads", "REF.FX_RATE"], "nothing to remove"),
+    (["REF.FX_RATE", "add_pii", "RATE_TO_BASE"], "has no producer"),
+])
+def test_correct_refuses(tmp_path, monkeypatch, capsys, args, message):
+    main = _workspace(tmp_path, monkeypatch)
+    if "--reason" not in args:
+        args = args + ["--reason", "a reason with several words"]
+    with pytest.raises(SystemExit):
+        main(["correct", *args])
+    assert message in capsys.readouterr().err
+    assert not (tmp_path / "overrides/overrides.yaml").exists()
+
+
+def _hook(name, payload):
+    import subprocess
+    p = subprocess.run(["python3", str(ROOT / ".claude/hooks" / name)], input=json.dumps(payload),
+                       capture_output=True, text=True, env={"CLAUDE_PROJECT_DIR": str(ROOT), "PATH": "/usr/bin:/bin"})
+    return p.returncode, p.stderr
+
+
+@pytest.mark.parametrize("path, agent, blocked", [
+    ("overrides/overrides.yaml", None, True),
+    ("records/DM_MART.MEMBER_360/scan.json", None, True),
+    ("estate/tables.csv", None, True),
+    ("state.db", None, True),
+    ("mig/cli.py", None, False),                                   # engineering work in the main session
+    ("records/DM_MART.MEMBER_360/analysis.json", "designer", False),
+    ("output/pyspark/X/job.py", "designer", True),
+    ("output/pyspark/X/job.py", "converter", False),
+    ("output/pyspark/X/review.json", "converter", True),
+    ("output/pyspark/X/review.json", "reviewer", False),
+    ("output/pyspark/X/reconciliation.json", "converter", True),
+])
+def test_path_hook(path, agent, blocked):
+    payload = {"tool_input": {"file_path": str(ROOT / path)}}
+    if agent:
+        payload["agent_type"] = agent
+    code, err = _hook("protect_paths.py", payload)
+    assert (code == 2) == blocked, err
+
+
+@pytest.mark.parametrize("cmd, blocked", [
+    ("python -m mig approve DM_MART.MEMBER_360 --as owner", True),
+    ("sed -i 's/a/b/' overrides/overrides.yaml", True),
+    ("echo x > records/DM_MART.MEMBER_360/scan.json", True),
+    ("sqlite3 state.db \"UPDATE status SET stage='approved'\"", True),
+    ("git push --force origin main", True),
+    ("python -m mig correct DM_MART.MEMBER_360 add_pii FULL_NAME --reason 'name is pii' --apply", False),
+    ("python -m mig scan --as ashok", False),
+    ("cat overrides/overrides.yaml", False),
+])
+def test_bash_hook(cmd, blocked):
+    code, err = _hook("guard_bash.py", {"tool_input": {"command": cmd}})
+    assert (code == 2) == blocked, err

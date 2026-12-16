@@ -10,6 +10,7 @@ Usage (from the repository root):
   python -m mig init
   python -m mig scan [--table T] [--as <user>]            # whole estate: graph, levels, flags, records
   python -m mig register <TABLE> [<TABLE> ...] [--wave 1]   # in Claude Code: /register
+  python -m mig correct <TABLE> <action> [values] --reason "..." [--apply]   # in Claude Code: /override
   python -m mig analyse <TABLE> [--note "..."]        # prepares the task; run /analyse in Claude Code
   python -m mig record-analysis <TABLE>                # validates and records the agent's analysis.json
   python -m mig approve <TABLE> --as <user> [--reason "..."]
@@ -142,6 +143,40 @@ def cmd_register(args) -> None:
         rec = json.loads(src.read_text(encoding="utf-8"))
         if rec.get("flags"):
             print(f"  flags for analyse to address: {', '.join(rec['flags'])}")
+
+
+def cmd_correct(args) -> None:
+    from . import correct as c
+    path = _root() / "overrides" / "overrides.yaml"
+    data = c.load(path)
+    if args.list:
+        print(yaml.safe_dump({k: data[k] for k in ("sources", "edges", "tables")}, sort_keys=False) or "(none)")
+        return
+    if not args.table or not args.action:
+        fail("usage: mig correct <TABLE> <action> [values] --reason \"...\" [--apply]   (or --list)")
+    graph = _root() / "estate" / "graph.json"
+    estate = json.loads(graph.read_text(encoding="utf-8")) if graph.exists() else {}
+    if not estate:
+        fail("no scan yet: run `python -m mig scan` first")
+    who = c.author(args.user)
+    try:
+        new, notes = c.apply_change(data, args.table, args.action, args.values, args.reason or "", who,
+                                    args.reads, estate)
+    except c.CorrectionError as e:
+        fail(str(e))
+    print(f"Correction by {who}: {args.table.upper()} {args.action} {' '.join(args.values)}")
+    print(f"  reason: {args.reason}")
+    for n in notes:
+        print(f"  note: {n}")
+    registered = {row["object_id"]: row["stage"] for row in state().all_status()}
+    print("Impact (compared with the last scan):")
+    c.print_impact(c.impact(load_config(), _root(), new, registered))
+    if not args.apply:
+        print("Nothing written. Run the same command with --apply to record it.")
+        return
+    c.save(path, new)
+    print(f"Written to {path.relative_to(_root())}. Next: `python -m mig scan`, then commit on a branch and "
+          "open a pull request.")
 
 
 def cmd_scan(args) -> None:
@@ -421,6 +456,14 @@ def main(argv: list[str] | None = None) -> None:
     sub = p.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("init").set_defaults(func=cmd_init)
+
+    sp = sub.add_parser("correct", help="add a correction to overrides/overrides.yaml (preview unless --apply)")
+    sp.add_argument("table", nargs="?"); sp.add_argument("action", nargs="?")
+    sp.add_argument("values", nargs="*")
+    sp.add_argument("--reason"); sp.add_argument("--as", dest="user")
+    sp.add_argument("--reads", nargs="*", help="for loaded_by: what the loader reads")
+    sp.add_argument("--apply", action="store_true"); sp.add_argument("--list", action="store_true")
+    sp.set_defaults(func=cmd_correct)
 
     sp = sub.add_parser("scan", help="scan every repository in config.yaml")
     sp.add_argument("--table", help="also print this table's upstream scope")
