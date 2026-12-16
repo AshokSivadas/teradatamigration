@@ -187,3 +187,20 @@ def test_register_refuses_a_bad_record_and_changes_nothing(tmp_path, monkeypatch
     main(["register", "records/DM_ORDER.BOOKING_ITEM/scan.json"])
     d = json.loads((tmp_path / "records/DM_ORDER.BOOKING_ITEM/discovery.json").read_text())
     assert "overrides_applied" not in d                     # register applies nothing of its own
+
+
+def test_register_by_table_name_several_at_once(tmp_path, monkeypatch, capsys):
+    from mig.cli import main
+    from mig.state import State
+    monkeypatch.chdir(tmp_path)
+    _scan(tmp_path, {"src": {"path": str(SAMPLE)}})
+    main(["init"])
+    main(["register", "DM_ORDER.BOOKING_ITEM", "DM_LOYALTY.POINTS_LEDGER", "--wave", "2"])
+    out = capsys.readouterr().out
+    assert "flags for analyse to address: multiple_producers, incremental" in out
+    st = State(tmp_path / "state.db")
+    assert {r["object_id"]: (r["stage"], r["wave"]) for r in st.all_status()} == {
+        "DM_ORDER.BOOKING_ITEM": ("discovered", 2), "DM_LOYALTY.POINTS_LEDGER": ("discovered", 2)}
+    with pytest.raises(SystemExit):
+        main(["register", "REF.FX_RATE"])                       # no producer: no record
+    assert "run /scan first" in capsys.readouterr().err

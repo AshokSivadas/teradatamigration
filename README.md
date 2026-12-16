@@ -30,6 +30,7 @@ schemas/                 discovery and analysis record formats
 .claude/commands/        /analyse, /convert, /review
 .claude/skills/teradata-to-pyspark/SKILL.md   shared conversion rules
 .claude/skills/scan/SKILL.md                  /scan: run the estate scan and explain it
+.claude/skills/register/SKILL.md              /register: put scanned tables into the workflow
 overrides/overrides.yaml the one file of human corrections to discovery, read by /scan
 estate/                  scan outputs: inventory.csv, tables.csv, mapping.csv, column_lineage.csv, graph.json, scan_diff.json
 sample/teradata/         copy of teradata-informatica-repo, used by the tests
@@ -56,7 +57,7 @@ python -m pytest -q tests output     # 38 tests; Spark tests need Java
 ```bash
 python -m mig init
 python -m mig scan --as <you> [--table <TABLE>]   # in Claude Code: /scan [<TABLE>]
-python -m mig register records/<TABLE>/scan.json --wave 1
+python -m mig register <TABLE> [<TABLE> ...] --wave 1   # in Claude Code: /register <TABLE> --wave 1
 python -m mig analyse <TABLE>                 # then in Claude Code: /analyse <TABLE>
 python -m mig record-analysis <TABLE>
 python -m mig approve <TABLE> --as <owner>    # demo stand-in for SSO

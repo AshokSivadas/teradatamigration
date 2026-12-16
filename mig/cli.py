@@ -9,7 +9,7 @@ The coordinator is ordinary software, not AI. It:
 Usage (from the repository root):
   python -m mig init
   python -m mig scan [--table T] [--as <user>]            # whole estate: graph, levels, flags, records
-  python -m mig register records/<TABLE>/discovery.json [--wave 1]
+  python -m mig register <TABLE> [<TABLE> ...] [--wave 1]   # in Claude Code: /register
   python -m mig analyse <TABLE> [--note "..."]        # prepares the task; run /analyse in Claude Code
   python -m mig record-analysis <TABLE>                # validates and records the agent's analysis.json
   python -m mig approve <TABLE> --as <user> [--reason "..."]
@@ -131,7 +131,17 @@ def register(src: Path, wave: int | None = None) -> str:
 
 
 def cmd_register(args) -> None:
-    print(register(Path(args.discovery), args.wave))
+    """Register one or more tables. Each argument is a table name (SCHEMA.TABLE, read from
+    records/<TABLE>/scan.json) or the path of a record file."""
+    for item in args.tables:
+        src = Path(item) if item.endswith(".json") else _records() / item / "scan.json"
+        if not src.exists():
+            fail(f"{src} not found: run /scan first"
+                 + ("" if item.endswith(".json") else " (or the table has no producer: see estate/tables.csv)"))
+        print(register(src, args.wave))
+        rec = json.loads(src.read_text(encoding="utf-8"))
+        if rec.get("flags"):
+            print(f"  flags for analyse to address: {', '.join(rec['flags'])}")
 
 
 def cmd_scan(args) -> None:
@@ -419,7 +429,9 @@ def main(argv: list[str] | None = None) -> None:
     sp.add_argument("--dbql-csv", type=Path, help="tables written per DBQL (column table_name)")
     sp.set_defaults(func=cmd_scan)
 
-    sp = sub.add_parser("register"); sp.add_argument("discovery"); sp.add_argument("--wave", type=int)
+    sp = sub.add_parser("register", help="put tables into the workflow at stage 'discovered'")
+    sp.add_argument("tables", nargs="+", metavar="TABLE", help="SCHEMA.TABLE (or a scan.json path), one or more")
+    sp.add_argument("--wave", type=int)
     sp.set_defaults(func=cmd_register)
 
     sp = sub.add_parser("analyse"); sp.add_argument("table"); sp.add_argument("--note", action="append")
