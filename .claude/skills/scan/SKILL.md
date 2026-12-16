@@ -22,7 +22,9 @@ files yourself to produce lineage, and you never edit what it writes.
    - flagged tables, grouped by flag
    - changes since the previous scan (from the output or `estate/scan_diff.json`)
    - every `RE-APPROVAL NEEDED` line, word for word: those tables went back to `discovered`
-   - for `/scan TABLE`: its producer, chain (job → script → code) and upstream tree
+   - for `/scan TABLE`: its producer, chain (job → script → code), upstream tree, and a summary of
+     `records/TABLE/mapping.csv`: how many columns are direct, derived, system, unresolved, not loaded,
+     plus the table-level joins and filters
 
 3. Only for flags that need judgement, read the cited files and suggest a likely cause.
    Write suggestions in your answer only:
@@ -36,6 +38,8 @@ files yourself to produce lineage, and you never edit what it writes.
    | `cycle` | Which statements make the loop |
    | `not_scheduled` | Is the code dead, or run by a scheduler that is not scanned? |
    | `no_consumer` | Candidate to retire; confirm with usage data |
+   | `mapping_unresolved` | Which columns, and what the code does there (SELECT *, unknown column) |
+   | `columns_not_loaded` | Are those columns filled elsewhere, defaulted, or unused? |
 
 4. Never change `overrides/lineage.yaml`, `config.yaml`, `estate/` or `records/` yourself. A person adds a
    confirmed source (`sources:`) or a producer outside the code (`edges:`) to `overrides/lineage.yaml` and
@@ -49,4 +53,6 @@ files yourself to produce lineage, and you never edit what it writes.
 | `estate/tables.csv` | Every table: level, producers, consumer count, flags |
 | `estate/graph.json` | Objects, edges (writes, reads, calls, depends_on, triggers, replicated_by), tables |
 | `estate/scan_diff.json` | Changes since the previous scan |
-| `records/<TABLE>/scan.json` | Discovery record for each produced table (input to `mig register`) |
+| `records/<TABLE>/scan.json` | Discovery record for each produced table (input to `mig register`), including its column mapping |
+| `records/<TABLE>/mapping.csv` | Column mapping for one table: target column, kind, sources, rule, steps, context, lines |
+| `estate/mapping.csv` | The same for every table |

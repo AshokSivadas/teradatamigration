@@ -1,0 +1,7 @@
+target_table,target_column,kind,sources,rule,steps,context,producer,repo,path,start,end
+LANDING.BOOKING_CANCEL_RAW,(table),context,,,,RTR_BY_RECORD_TYPE: router group CANCELLED = o_RECORD_TYPE = 'C' | FIL_EXCLUDE_TEST: filter UPPER(LTRIM(RTRIM(IS_TEST_BOOKING))) != 'Y',infa:LANDING.m_LND_BOOKING_ITEM,teradata-informatica-repo,informatica/wf_LND_BOOKING_DAILY.xml,,
+LANDING.BOOKING_CANCEL_RAW,BOOKING_ITEM_ID,derived,external:file:BOOKING_EXTRACT.BOOKING_ITEM_ID,LTRIM(RTRIM(BOOKING_ITEM_ID)),,,infa:LANDING.m_LND_BOOKING_ITEM,teradata-informatica-repo,informatica/wf_LND_BOOKING_DAILY.xml,59,281
+LANDING.BOOKING_CANCEL_RAW,CANCELLED_TS,derived,external:file:BOOKING_EXTRACT.RECORD_TYPE,"IIF(UPPER(RECORD_TYPE) = 'C', SESSSTARTTIME, NULL)",,,infa:LANDING.m_LND_BOOKING_ITEM,teradata-informatica-repo,informatica/wf_LND_BOOKING_DAILY.xml,59,281
+LANDING.BOOKING_CANCEL_RAW,CANCEL_REASON,derived,external:file:BOOKING_EXTRACT.RECORD_TYPE,"IIF(UPPER(RECORD_TYPE) = 'C', 'PSS_CANCEL', NULL)",,,infa:LANDING.m_LND_BOOKING_ITEM,teradata-informatica-repo,informatica/wf_LND_BOOKING_DAILY.xml,59,281
+LANDING.BOOKING_CANCEL_RAW,BATCH_ID,system,,$$BATCH_ID,,,infa:LANDING.m_LND_BOOKING_ITEM,teradata-informatica-repo,informatica/wf_LND_BOOKING_DAILY.xml,59,281
+LANDING.BOOKING_CANCEL_RAW,LOAD_TS,system,,SESSSTARTTIME,,,infa:LANDING.m_LND_BOOKING_ITEM,teradata-informatica-repo,informatica/wf_LND_BOOKING_DAILY.xml,59,281

@@ -1,5 +1,11 @@
 {
-  "first_scan": true,
-  "tables": 11,
-  "edges": 42
+  "first_scan": false,
+  "added_edges": [],
+  "removed_edges": [],
+  "new_tables": [],
+  "removed_tables": [],
+  "level_changes": {},
+  "flag_changes": {},
+  "changed_records": [],
+  "new_records": []
 }

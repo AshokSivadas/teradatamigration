@@ -4,6 +4,7 @@
     "teradata-informatica-repo": "HEAD@f571657"
   },
   "producer": {
+    "id": "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq",
     "type": "bteq",
     "file": "bteq/booking_item_member_attr.bteq",
     "repo": "teradata-informatica-repo",
@@ -270,5 +271,159 @@
         "no_producer_found"
       ]
     }
-  ]
+  ],
+  "mapping": {
+    "table_context": [
+      "DELETE at lines 10-10",
+      "LEFT JOIN (t) ON b.MEMBER_ID = t.MEMBER_ID",
+      "WHERE b.FLIGHT_DATE >= CURRENT_DATE - 400"
+    ],
+    "columns": [
+      {
+        "target_column": "BOOKING_ITEM_ID",
+        "sources": [
+          "DM_ORDER.BOOKING_ITEM.BOOKING_ITEM_ID"
+        ],
+        "rule": "b.BOOKING_ITEM_ID",
+        "kind": "direct",
+        "steps": [],
+        "context": [],
+        "start": 13,
+        "end": 42,
+        "target_table": "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR",
+        "producer": "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq",
+        "repo": "teradata-informatica-repo",
+        "path": "bteq/booking_item_member_attr.bteq"
+      },
+      {
+        "target_column": "PNR",
+        "sources": [
+          "DM_ORDER.BOOKING_ITEM.PNR"
+        ],
+        "rule": "b.PNR",
+        "kind": "direct",
+        "steps": [],
+        "context": [],
+        "start": 13,
+        "end": 42,
+        "target_table": "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR",
+        "producer": "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq",
+        "repo": "teradata-informatica-repo",
+        "path": "bteq/booking_item_member_attr.bteq"
+      },
+      {
+        "target_column": "MEMBER_ID",
+        "sources": [
+          "DM_ORDER.BOOKING_ITEM.MEMBER_ID"
+        ],
+        "rule": "b.MEMBER_ID",
+        "kind": "direct",
+        "steps": [],
+        "context": [],
+        "start": 13,
+        "end": 42,
+        "target_table": "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR",
+        "producer": "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq",
+        "repo": "teradata-informatica-repo",
+        "path": "bteq/booking_item_member_attr.bteq"
+      },
+      {
+        "target_column": "FLIGHT_DATE",
+        "sources": [
+          "DM_ORDER.BOOKING_ITEM.FLIGHT_DATE"
+        ],
+        "rule": "b.FLIGHT_DATE",
+        "kind": "direct",
+        "steps": [],
+        "context": [],
+        "start": 13,
+        "end": 42,
+        "target_table": "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR",
+        "producer": "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq",
+        "repo": "teradata-informatica-repo",
+        "path": "bteq/booking_item_member_attr.bteq"
+      },
+      {
+        "target_column": "ROUTE",
+        "sources": [
+          "DM_ORDER.BOOKING_ITEM.DESTINATION",
+          "DM_ORDER.BOOKING_ITEM.ORIGIN"
+        ],
+        "rule": "TRIM(b.ORIGIN) || '-' || TRIM(b.DESTINATION)",
+        "kind": "derived",
+        "steps": [],
+        "context": [],
+        "start": 13,
+        "end": 42,
+        "target_table": "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR",
+        "producer": "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq",
+        "repo": "teradata-informatica-repo",
+        "path": "bteq/booking_item_member_attr.bteq"
+      },
+      {
+        "target_column": "CABIN",
+        "sources": [
+          "DM_ORDER.BOOKING_ITEM.CABIN"
+        ],
+        "rule": "b.CABIN",
+        "kind": "direct",
+        "steps": [],
+        "context": [],
+        "start": 13,
+        "end": 42,
+        "target_table": "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR",
+        "producer": "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq",
+        "repo": "teradata-informatica-repo",
+        "path": "bteq/booking_item_member_attr.bteq"
+      },
+      {
+        "target_column": "FARE_AMOUNT",
+        "sources": [
+          "DM_ORDER.BOOKING_ITEM.FARE_AMOUNT"
+        ],
+        "rule": "b.FARE_AMOUNT",
+        "kind": "direct",
+        "steps": [],
+        "context": [],
+        "start": 13,
+        "end": 42,
+        "target_table": "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR",
+        "producer": "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq",
+        "repo": "teradata-informatica-repo",
+        "path": "bteq/booking_item_member_attr.bteq"
+      },
+      {
+        "target_column": "TIER_CODE",
+        "sources": [
+          "ADS_DOMAIN.MEMBER_TIER_HIST.TIER_CODE"
+        ],
+        "rule": "t.TIER_CODE",
+        "kind": "direct",
+        "steps": [],
+        "context": [
+          "T: QUALIFY ROW_NUMBER() OVER (PARTITION BY MEMBER_ID ORDER BY EFFECTIVE_DT DESC, LOAD_TS DESC) = 1"
+        ],
+        "start": 13,
+        "end": 42,
+        "target_table": "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR",
+        "producer": "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq",
+        "repo": "teradata-informatica-repo",
+        "path": "bteq/booking_item_member_attr.bteq"
+      },
+      {
+        "target_column": "LOAD_DT",
+        "sources": [],
+        "rule": "CURRENT_DATE",
+        "kind": "system",
+        "steps": [],
+        "context": [],
+        "start": 13,
+        "end": 42,
+        "target_table": "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR",
+        "producer": "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq",
+        "repo": "teradata-informatica-repo",
+        "path": "bteq/booking_item_member_attr.bteq"
+      }
+    ]
+  }
 }

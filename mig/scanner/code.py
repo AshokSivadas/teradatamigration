@@ -61,6 +61,7 @@ def parse_script(text: str, repo: str, path: str) -> dict:
     for st in split_statements(text):
         if st["kind"] == "sql":
             st.update(analyse_statement(st["sql"]))
+            st["_sql"] = st["sql"]          # kept in memory for column mapping; not written to records
         st.pop("sql", None)
         statements.append(st)
     internal = sorted({m.group(1).upper() for m in VOLATILE.finditer(strip_comments_keep_lines(text))})
@@ -104,7 +105,8 @@ def parse_procedure(text: str, repo: str, path: str) -> dict:
             chunk = "\n".join(plines[i:j]).strip().rstrip(";")
             prev = plines[i - 1] if i > 0 else ""
             st = {"kind": "sql", "start": piece["start"] + i, "end": piece["start"] + j - 1}
-            st.update(analyse_statement(_clean_for_parse(chunk)))
+            st["_sql"] = _clean_for_parse(chunk)
+            st.update(analyse_statement(st["_sql"]))
             if CURSOR_FOR.search(prev):
                 st["role"] = "cursor"
                 loop_sources = st.get("sources", [])
@@ -116,7 +118,10 @@ def parse_procedure(text: str, repo: str, path: str) -> dict:
             statements.append(st)
         if re.search(r"^\s*END\s+FOR\b", "\n".join(plines), re.I | re.M):
             loop_depth, loop_sources = max(0, loop_depth - 1), []
-    obj = {"id": f"proc:{name}", "kind": "stored_procedure", "repo": repo, "path": path,
+    params = re.findall(r"\b(?:IN|OUT|INOUT)\s+([A-Za-z_][\w$#]*)\s+\w", clean[m.end():].split("BEGIN", 1)[0], re.I) if m else []
+    declared = re.findall(r"^\s*DECLARE\s+([A-Za-z_][\w$#]*)\s+(?!CURSOR|EXIT|CONTINUE|HANDLER)", clean, re.I | re.M)
+    obj = {"id": f"proc:{name}", "kind": "stored_procedure",
+           "variables": sorted({v.upper() for v in params + declared}), "repo": repo, "path": path,
            "lines": len(text.splitlines()), "name": name, "statements": statements,
            "internal": sorted({m.group(1).upper() for m in VOLATILE.finditer(clean)}),
            "dynamic_sql": bool(DYNAMIC_SQL.search(clean))}

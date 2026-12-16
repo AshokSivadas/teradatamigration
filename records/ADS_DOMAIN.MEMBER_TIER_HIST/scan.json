@@ -4,6 +4,7 @@
     "teradata-informatica-repo": "HEAD@f571657"
   },
   "producer": {
+    "id": "proc:ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST",
     "type": "stored_procedure",
     "file": "procedures/ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST.sql",
     "repo": "teradata-informatica-repo",
@@ -124,5 +125,77 @@
         "external_source"
       ]
     }
-  ]
+  ],
+  "mapping": {
+    "table_context": [
+      "WHERE r.BATCH_ID = P_BATCH_ID AND NOT r.EFFECTIVE_DT IS NULL AND NOT EXISTS(SELECT 1 FROM ADS_DOMAIN.MEMBER_TIER_HIST AS h WHERE h.MEMBER_ID = r.MEMBER_ID AND h.EFFECTIVE_DT = r.EFFECTIVE_DT AND h.TIER_CODE = r.TIER_CODE)",
+      "QUALIFY ROW_NUMBER() OVER (PARTITION BY r.MEMBER_ID, r.EFFECTIVE_DT ORDER BY r.SOURCE_UPDATED_TS DESC) = 1"
+    ],
+    "columns": [
+      {
+        "target_column": "MEMBER_ID",
+        "sources": [
+          "LANDING.MEMBER_TIER_RAW.MEMBER_ID"
+        ],
+        "rule": "r.MEMBER_ID",
+        "kind": "direct",
+        "steps": [],
+        "context": [],
+        "start": 29,
+        "end": 46,
+        "target_table": "ADS_DOMAIN.MEMBER_TIER_HIST",
+        "producer": "proc:ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST.sql"
+      },
+      {
+        "target_column": "TIER_CODE",
+        "sources": [
+          "LANDING.MEMBER_TIER_RAW.TIER_CODE"
+        ],
+        "rule": "r.TIER_CODE",
+        "kind": "direct",
+        "steps": [],
+        "context": [],
+        "start": 29,
+        "end": 46,
+        "target_table": "ADS_DOMAIN.MEMBER_TIER_HIST",
+        "producer": "proc:ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST.sql"
+      },
+      {
+        "target_column": "EFFECTIVE_DT",
+        "sources": [
+          "LANDING.MEMBER_TIER_RAW.EFFECTIVE_DT"
+        ],
+        "rule": "r.EFFECTIVE_DT",
+        "kind": "direct",
+        "steps": [],
+        "context": [],
+        "start": 29,
+        "end": 46,
+        "target_table": "ADS_DOMAIN.MEMBER_TIER_HIST",
+        "producer": "proc:ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST.sql"
+      },
+      {
+        "target_column": "LOAD_TS",
+        "sources": [
+          "LANDING.MEMBER_TIER_RAW.LOAD_TS"
+        ],
+        "rule": "r.LOAD_TS",
+        "kind": "direct",
+        "steps": [],
+        "context": [],
+        "start": 29,
+        "end": 46,
+        "target_table": "ADS_DOMAIN.MEMBER_TIER_HIST",
+        "producer": "proc:ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST.sql"
+      }
+    ]
+  }
 }

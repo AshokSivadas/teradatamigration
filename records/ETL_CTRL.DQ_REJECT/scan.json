@@ -4,6 +4,7 @@
     "teradata-informatica-repo": "HEAD@f571657"
   },
   "producer": {
+    "id": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM",
     "type": "stored_procedure",
     "file": "procedures/DM_ORDER.SP_LOAD_BOOKING_ITEM.sql",
     "repo": "teradata-informatica-repo",
@@ -333,5 +334,113 @@
         "no_producer_found"
       ]
     }
-  ]
+  ],
+  "mapping": {
+    "table_context": [
+      "WHERE FLIGHT_DATE IS NULL OR FLIGHT_DATE < P_RUN_DATE - 730 OR PNR IS NULL OR TRIM(PNR) = '' OR ORIGIN = DESTINATION OR FARE_AMOUNT IS NULL OR FARE_AMOUNT < 0",
+      "VT_BOOKING_CLEAN: WHERE r.BATCH_ID = P_BATCH_ID",
+      "VT_BOOKING_CLEAN: QUALIFY ROW_NUMBER() OVER (PARTITION BY r.BOOKING_ITEM_ID ORDER BY r.LOAD_TS DESC, r.BOOKED_TS DESC) = 1",
+      "WHERE c.CURRENCY_CODE <> v_base_currency AND NOT EXISTS(SELECT 1 FROM VT_FX_LATEST AS f WHERE f.CURRENCY_CODE = c.CURRENCY_CODE)",
+      "VT_FX_LATEST: WHERE RATE_DATE <= P_RUN_DATE",
+      "VT_FX_LATEST: QUALIFY ROW_NUMBER() OVER (PARTITION BY CURRENCY_CODE ORDER BY RATE_DATE DESC) = 1"
+    ],
+    "columns": [
+      {
+        "target_column": "JOB_NAME",
+        "sources": [],
+        "rule": "v_job_name",
+        "kind": "system",
+        "steps": [],
+        "context": [],
+        "start": 108,
+        "end": 124,
+        "target_table": "ETL_CTRL.DQ_REJECT",
+        "producer": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_ORDER.SP_LOAD_BOOKING_ITEM.sql"
+      },
+      {
+        "target_column": "BATCH_ID",
+        "sources": [],
+        "rule": "P_BATCH_ID",
+        "kind": "system",
+        "steps": [],
+        "context": [],
+        "start": 108,
+        "end": 124,
+        "target_table": "ETL_CTRL.DQ_REJECT",
+        "producer": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_ORDER.SP_LOAD_BOOKING_ITEM.sql"
+      },
+      {
+        "target_column": "SOURCE_TABLE",
+        "sources": [],
+        "rule": "'LANDING.BOOKING_ITEM_RAW'",
+        "kind": "system",
+        "steps": [],
+        "context": [],
+        "start": 108,
+        "end": 124,
+        "target_table": "ETL_CTRL.DQ_REJECT",
+        "producer": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_ORDER.SP_LOAD_BOOKING_ITEM.sql"
+      },
+      {
+        "target_column": "RECORD_KEY",
+        "sources": [
+          "LANDING.BOOKING_ITEM_RAW.BOOKING_ITEM_ID"
+        ],
+        "rule": "BOOKING_ITEM_ID",
+        "kind": "direct",
+        "steps": [
+          "also set at lines 153-159: c.BOOKING_ITEM_ID"
+        ],
+        "context": [],
+        "start": 108,
+        "end": 124,
+        "target_table": "ETL_CTRL.DQ_REJECT",
+        "producer": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_ORDER.SP_LOAD_BOOKING_ITEM.sql"
+      },
+      {
+        "target_column": "RULE_NAME",
+        "sources": [
+          "LANDING.BOOKING_ITEM_RAW.FLIGHT_DATE",
+          "LANDING.BOOKING_ITEM_RAW.ORIGIN",
+          "LANDING.BOOKING_ITEM_RAW.DESTINATION",
+          "LANDING.BOOKING_ITEM_RAW.PNR",
+          "LANDING.BOOKING_ITEM_RAW.FARE_AMOUNT"
+        ],
+        "rule": "CASE WHEN FLIGHT_DATE IS NULL THEN 'FLIGHT_DATE_MISSING' WHEN FLIGHT_DATE < P_RUN_DATE - 730 THEN 'FLIGHT_DATE_TOO_OLD' WHEN PNR IS NULL OR TRIM(PNR) = '' THEN 'PNR_MISSING' WHEN ORIGIN = DESTINATION THEN 'ORIGIN_EQUALS_DESTINATION' WHEN FARE_AMOUNT IS NULL OR FARE_AMOUNT < 0 THEN 'FARE_INVALID' END",
+        "kind": "derived",
+        "steps": [
+          "also set at lines 153-159: 'FX_RATE_MISSING'"
+        ],
+        "context": [],
+        "start": 108,
+        "end": 124,
+        "target_table": "ETL_CTRL.DQ_REJECT",
+        "producer": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_ORDER.SP_LOAD_BOOKING_ITEM.sql"
+      },
+      {
+        "target_column": "REJECTED_TS",
+        "sources": [],
+        "rule": "CURRENT_TIMESTAMP(0)",
+        "kind": "system",
+        "steps": [],
+        "context": [],
+        "start": 108,
+        "end": 124,
+        "target_table": "ETL_CTRL.DQ_REJECT",
+        "producer": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_ORDER.SP_LOAD_BOOKING_ITEM.sql"
+      }
+    ]
+  }
 }

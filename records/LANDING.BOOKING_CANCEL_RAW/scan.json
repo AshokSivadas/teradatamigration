@@ -4,6 +4,7 @@
     "teradata-informatica-repo": "HEAD@f571657"
   },
   "producer": {
+    "id": "infa:LANDING.m_LND_BOOKING_ITEM",
     "type": "informatica",
     "file": "informatica/wf_LND_BOOKING_DAILY.xml",
     "repo": "teradata-informatica-repo",
@@ -115,5 +116,89 @@
         "external_source"
       ]
     }
-  ]
+  ],
+  "mapping": {
+    "table_context": [
+      "RTR_BY_RECORD_TYPE: router group CANCELLED = o_RECORD_TYPE = 'C'",
+      "FIL_EXCLUDE_TEST: filter UPPER(LTRIM(RTRIM(IS_TEST_BOOKING))) != 'Y'"
+    ],
+    "columns": [
+      {
+        "target_column": "BOOKING_ITEM_ID",
+        "sources": [
+          "external:file:BOOKING_EXTRACT.BOOKING_ITEM_ID"
+        ],
+        "rule": "LTRIM(RTRIM(BOOKING_ITEM_ID))",
+        "kind": "derived",
+        "steps": [],
+        "context": [],
+        "start": 59,
+        "end": 281,
+        "target_table": "LANDING.BOOKING_CANCEL_RAW",
+        "producer": "infa:LANDING.m_LND_BOOKING_ITEM",
+        "repo": "teradata-informatica-repo",
+        "path": "informatica/wf_LND_BOOKING_DAILY.xml"
+      },
+      {
+        "target_column": "CANCELLED_TS",
+        "sources": [
+          "external:file:BOOKING_EXTRACT.RECORD_TYPE"
+        ],
+        "rule": "IIF(UPPER(RECORD_TYPE) = 'C', SESSSTARTTIME, NULL)",
+        "kind": "derived",
+        "steps": [],
+        "context": [],
+        "start": 59,
+        "end": 281,
+        "target_table": "LANDING.BOOKING_CANCEL_RAW",
+        "producer": "infa:LANDING.m_LND_BOOKING_ITEM",
+        "repo": "teradata-informatica-repo",
+        "path": "informatica/wf_LND_BOOKING_DAILY.xml"
+      },
+      {
+        "target_column": "CANCEL_REASON",
+        "sources": [
+          "external:file:BOOKING_EXTRACT.RECORD_TYPE"
+        ],
+        "rule": "IIF(UPPER(RECORD_TYPE) = 'C', 'PSS_CANCEL', NULL)",
+        "kind": "derived",
+        "steps": [],
+        "context": [],
+        "start": 59,
+        "end": 281,
+        "target_table": "LANDING.BOOKING_CANCEL_RAW",
+        "producer": "infa:LANDING.m_LND_BOOKING_ITEM",
+        "repo": "teradata-informatica-repo",
+        "path": "informatica/wf_LND_BOOKING_DAILY.xml"
+      },
+      {
+        "target_column": "BATCH_ID",
+        "sources": [],
+        "rule": "$$BATCH_ID",
+        "kind": "system",
+        "steps": [],
+        "context": [],
+        "start": 59,
+        "end": 281,
+        "target_table": "LANDING.BOOKING_CANCEL_RAW",
+        "producer": "infa:LANDING.m_LND_BOOKING_ITEM",
+        "repo": "teradata-informatica-repo",
+        "path": "informatica/wf_LND_BOOKING_DAILY.xml"
+      },
+      {
+        "target_column": "LOAD_TS",
+        "sources": [],
+        "rule": "SESSSTARTTIME",
+        "kind": "system",
+        "steps": [],
+        "context": [],
+        "start": 59,
+        "end": 281,
+        "target_table": "LANDING.BOOKING_CANCEL_RAW",
+        "producer": "infa:LANDING.m_LND_BOOKING_ITEM",
+        "repo": "teradata-informatica-repo",
+        "path": "informatica/wf_LND_BOOKING_DAILY.xml"
+      }
+    ]
+  }
 }

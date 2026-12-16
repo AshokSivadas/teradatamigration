@@ -4,6 +4,7 @@
     "teradata-informatica-repo": "HEAD@f571657"
   },
   "producer": {
+    "id": "infa:LANDING.m_LND_MEMBER_TIER",
     "type": "informatica",
     "file": "informatica/wf_LND_BOOKING_DAILY.xml",
     "repo": "teradata-informatica-repo",
@@ -94,5 +95,104 @@
         "external_source"
       ]
     }
-  ]
+  ],
+  "mapping": {
+    "table_context": [
+      "SQ_MEMBER_TIER: SQL override SELECT MEMBER_TIER.MEMBER_NO, MEMBER_TIER.TIER, MEMBER_TIER.VALID_FROM, MEMBER_TIER.UPDATED_AT FROM LOYALTY.MEMBER_TIER WHERE MEMBER_TIER.UPDATED_AT > TO_DATE('$$LAST_EXTRACT_TS', 'YYYY-MM-DD HH24:MI:SS') AND MEMBER_TIER.STATUS = 'A'"
+    ],
+    "columns": [
+      {
+        "target_column": "MEMBER_ID",
+        "sources": [
+          "external:oracle:LOYALTY.MEMBER_TIER.MEMBER_NO"
+        ],
+        "rule": "LTRIM(RTRIM(MEMBER_NO))",
+        "kind": "derived",
+        "steps": [],
+        "context": [],
+        "start": 282,
+        "end": 331,
+        "target_table": "LANDING.MEMBER_TIER_RAW",
+        "producer": "infa:LANDING.m_LND_MEMBER_TIER",
+        "repo": "teradata-informatica-repo",
+        "path": "informatica/wf_LND_BOOKING_DAILY.xml"
+      },
+      {
+        "target_column": "TIER_CODE",
+        "sources": [
+          "external:oracle:LOYALTY.MEMBER_TIER.TIER"
+        ],
+        "rule": "UPPER(LTRIM(RTRIM(TIER)))",
+        "kind": "derived",
+        "steps": [],
+        "context": [],
+        "start": 282,
+        "end": 331,
+        "target_table": "LANDING.MEMBER_TIER_RAW",
+        "producer": "infa:LANDING.m_LND_MEMBER_TIER",
+        "repo": "teradata-informatica-repo",
+        "path": "informatica/wf_LND_BOOKING_DAILY.xml"
+      },
+      {
+        "target_column": "EFFECTIVE_DT",
+        "sources": [
+          "external:oracle:LOYALTY.MEMBER_TIER.VALID_FROM"
+        ],
+        "rule": "TRUNC(VALID_FROM, 'DD')",
+        "kind": "derived",
+        "steps": [],
+        "context": [],
+        "start": 282,
+        "end": 331,
+        "target_table": "LANDING.MEMBER_TIER_RAW",
+        "producer": "infa:LANDING.m_LND_MEMBER_TIER",
+        "repo": "teradata-informatica-repo",
+        "path": "informatica/wf_LND_BOOKING_DAILY.xml"
+      },
+      {
+        "target_column": "SOURCE_UPDATED_TS",
+        "sources": [
+          "external:oracle:LOYALTY.MEMBER_TIER.UPDATED_AT"
+        ],
+        "rule": "external:oracle:LOYALTY.MEMBER_TIER.UPDATED_AT",
+        "kind": "direct",
+        "steps": [],
+        "context": [],
+        "start": 282,
+        "end": 331,
+        "target_table": "LANDING.MEMBER_TIER_RAW",
+        "producer": "infa:LANDING.m_LND_MEMBER_TIER",
+        "repo": "teradata-informatica-repo",
+        "path": "informatica/wf_LND_BOOKING_DAILY.xml"
+      },
+      {
+        "target_column": "BATCH_ID",
+        "sources": [],
+        "rule": "$$BATCH_ID",
+        "kind": "system",
+        "steps": [],
+        "context": [],
+        "start": 282,
+        "end": 331,
+        "target_table": "LANDING.MEMBER_TIER_RAW",
+        "producer": "infa:LANDING.m_LND_MEMBER_TIER",
+        "repo": "teradata-informatica-repo",
+        "path": "informatica/wf_LND_BOOKING_DAILY.xml"
+      },
+      {
+        "target_column": "LOAD_TS",
+        "sources": [],
+        "rule": "SESSSTARTTIME",
+        "kind": "system",
+        "steps": [],
+        "context": [],
+        "start": 282,
+        "end": 331,
+        "target_table": "LANDING.MEMBER_TIER_RAW",
+        "producer": "infa:LANDING.m_LND_MEMBER_TIER",
+        "repo": "teradata-informatica-repo",
+        "path": "informatica/wf_LND_BOOKING_DAILY.xml"
+      }
+    ]
+  }
 }

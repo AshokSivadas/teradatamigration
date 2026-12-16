@@ -26,6 +26,7 @@ from ..hashing import hash_json
 from .code import is_procedure, parse_procedure, parse_script
 from .ddl import apply_columns_csv, parse_ddl_text
 from .informatica import is_powercenter, parse_powercenter
+from .mapping import finish_rows, map_code
 from .orchestration import parse_job, parse_shell
 from .sql import split_statements, analyse_statement
 
@@ -421,6 +422,42 @@ def _chain(objects: dict, edges: list[dict], code_id: str) -> tuple[list[str], d
     return [label(p) for p in path], job
 
 
+_MAP_CACHE: dict[str, dict] = {}
+
+
+def column_mapping(obj: dict, table: str, ddl: dict) -> dict:
+    """{"table_context": [...], "columns": [rows]} for one table written by one producer."""
+    if obj["kind"] in ("bteq", "sql_script", "stored_procedure"):
+        if obj["id"] not in _MAP_CACHE:
+            _MAP_CACHE[obj["id"]] = map_code(obj, ddl)
+        mapped = _MAP_CACHE[obj["id"]].get(table)
+    elif obj["kind"] == "infa_mapping":
+        mapped = (obj.get("column_mapping") or {}).get(table)
+    else:
+        mapped = None
+    return {"table_context": list((mapped or {}).get("context", [])),
+            "columns": finish_rows(table, mapped, ddl.get(table, {}), obj)}
+
+
+MAPPING_FIELDS = ["target_table", "target_column", "kind", "sources", "rule", "steps", "context",
+                  "producer", "repo", "path", "start", "end"]
+
+
+def mapping_rows_for_csv(m: dict, table: str, producer: dict) -> list[dict]:
+    out = []
+    if m["table_context"]:
+        out.append({"target_table": table, "target_column": "(table)", "kind": "context", "sources": "",
+                    "rule": "", "steps": "", "context": " | ".join(m["table_context"]),
+                    "producer": producer["id"], "repo": producer["repo"], "path": producer["path"],
+                    "start": "", "end": ""})
+    for r in m["columns"]:
+        out.append({**{k: r.get(k, "") for k in MAPPING_FIELDS},
+                    "sources": "; ".join(r["sources"]), "steps": " | ".join(r["steps"]),
+                    "context": " | ".join(r["context"]),
+                    "start": r["start"] or "", "end": r["end"] or ""})
+    return out
+
+
 def make_record(t: str, info: dict, tables: dict, objects: dict, edges: list[dict], ddl: dict,
                 commits: dict, usage: dict) -> dict:
     name = t.removeprefix("table:")
@@ -451,7 +488,7 @@ def make_record(t: str, info: dict, tables: dict, objects: dict, edges: list[dic
     repos_used = sorted({objects[p]["repo"] for p in prods} |
                         {c.split(":", 1)[0] for c in chain if ":" in c and not c.startswith(("proc:", "infa:"))})
     cols = ddl.get(name, {})
-    producer = {"type": PRODUCER_TYPE.get(main["kind"], "other"), "file": main["path"], "repo": main["repo"],
+    producer = {"id": main["id"], "type": PRODUCER_TYPE.get(main["kind"], "other"), "file": main["path"], "repo": main["repo"],
                 "name": main["name"], "lines": main.get("lines", 0), "chain": chain}
     if main["kind"] == "infa_mapping":
         producer.update({"start": main["start"], "end": main["end"]})
@@ -460,7 +497,8 @@ def make_record(t: str, info: dict, tables: dict, objects: dict, edges: list[dic
         "source_refs": {r: f"HEAD@{commits[r]}" for r in repos_used if r in commits},
         "producer": producer,
         "other_producers": [{"id": p, "repo": objects[p]["repo"], "file": objects[p]["path"]} for p in prods[1:]],
-        "statements": [{k: v for k, v in s.items() if k != "resolved_sources"} for s in main.get("statements", [])],
+        "statements": [{k: v for k, v in s.items() if k != "resolved_sources" and not k.startswith("_")}
+                       for s in main.get("statements", [])],
         "transformations": main.get("transformations", []),
         "schedule": {"job": job["name"] if job else None, "waits": job["dependencies"] if job else []},
         "reads": reads,
@@ -473,7 +511,13 @@ def make_record(t: str, info: dict, tables: dict, objects: dict, edges: list[dic
         "flags": info["flags"],
         "consumers": info["consumers"] + info["replicated_by"],
         "upstream": upstream,
+        "mapping": column_mapping(main, name, ddl),
     }
+    kinds = {r["kind"] for r in rec["mapping"]["columns"]}
+    for kind, flag in (("unresolved", "mapping_unresolved"), ("not_loaded", "columns_not_loaded")):
+        if kind in kinds and flag not in rec["flags"]:
+            rec["flags"] = rec["flags"] + [flag]
+            info["flags"].append(flag)
     if name.upper() in usage:
         rec["usage_90d"] = {"teradata_direct_users": usage[name.upper()]}
     return rec
@@ -531,6 +575,7 @@ def run(cfg: dict, base: Path, estate_dir: Path, records_dir: Path,
         with dbql_csv.open(encoding="utf-8") as f:
             dbql = {r["table_name"].strip().upper() for r in csv.DictReader(f)}
 
+    _MAP_CACHE.clear()
     edges = build_graph(objects, overrides)
     tables = resolve_tables(objects, edges, ddl, overrides, dbql)
 
@@ -573,9 +618,21 @@ def run(cfg: dict, base: Path, estate_dir: Path, records_dir: Path,
         (estate_dir / "graph.json").write_text(json.dumps(graph, indent=2) + "\n", encoding="utf-8")
         (estate_dir / "record_hashes.json").write_text(json.dumps(new_hashes, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         (estate_dir / "scan_diff.json").write_text(json.dumps(d, indent=2) + "\n", encoding="utf-8")
+        all_rows = []
         for t, rec in records.items():
             (records_dir / t).mkdir(parents=True, exist_ok=True)
             (records_dir / t / "scan.json").write_text(json.dumps(rec, indent=2) + "\n", encoding="utf-8")
+            prod = objects[rec["producer"]["id"]]
+            rows = mapping_rows_for_csv(rec["mapping"], t, prod)
+            all_rows += rows
+            with (records_dir / t / "mapping.csv").open("w", newline="", encoding="utf-8") as f:
+                w = csv.DictWriter(f, fieldnames=MAPPING_FIELDS)
+                w.writeheader()
+                w.writerows(rows)
+        with (estate_dir / "mapping.csv").open("w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=MAPPING_FIELDS)
+            w.writeheader()
+            w.writerows(all_rows)
 
     return {"files": files, "objects": objects, "edges": edges, "tables": tables, "records": records,
             "diff": d, "commits": commits, "hashes": new_hashes}

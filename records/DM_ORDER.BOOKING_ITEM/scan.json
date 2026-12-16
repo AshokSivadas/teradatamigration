@@ -4,6 +4,7 @@
     "teradata-informatica-repo": "HEAD@f571657"
   },
   "producer": {
+    "id": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM",
     "type": "stored_procedure",
     "file": "procedures/DM_ORDER.SP_LOAD_BOOKING_ITEM.sql",
     "repo": "teradata-informatica-repo",
@@ -376,5 +377,187 @@
         "no_producer_found"
       ]
     }
-  ]
+  ],
+  "mapping": {
+    "table_context": [
+      "MERGE ON tgt.BOOKING_ITEM_ID = src.BOOKING_ITEM_ID",
+      "VT_BOOKING_FX: LEFT JOIN VT_FX_LATEST ON f.CURRENCY_CODE = c.CURRENCY_CODE",
+      "VT_BOOKING_FX: WHERE c.CURRENCY_CODE = v_base_currency OR NOT f.CURRENCY_CODE IS NULL",
+      "VT_BOOKING_CLEAN: WHERE r.BATCH_ID = P_BATCH_ID",
+      "VT_BOOKING_CLEAN: QUALIFY ROW_NUMBER() OVER (PARTITION BY r.BOOKING_ITEM_ID ORDER BY r.LOAD_TS DESC, r.BOOKED_TS DESC) = 1",
+      "VT_FX_LATEST: WHERE RATE_DATE <= P_RUN_DATE",
+      "VT_FX_LATEST: QUALIFY ROW_NUMBER() OVER (PARTITION BY CURRENCY_CODE ORDER BY RATE_DATE DESC) = 1",
+      "DELETE at lines 229-230, row by row over cursor (LANDING.BOOKING_CANCEL_RAW)"
+    ],
+    "columns": [
+      {
+        "target_column": "BOOKING_ITEM_ID",
+        "sources": [
+          "LANDING.BOOKING_ITEM_RAW.BOOKING_ITEM_ID"
+        ],
+        "rule": "src.BOOKING_ITEM_ID",
+        "kind": "direct",
+        "steps": [],
+        "context": [
+          "MERGE insert"
+        ],
+        "start": 191,
+        "end": 207,
+        "target_table": "DM_ORDER.BOOKING_ITEM",
+        "producer": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_ORDER.SP_LOAD_BOOKING_ITEM.sql"
+      },
+      {
+        "target_column": "PNR",
+        "sources": [
+          "LANDING.BOOKING_ITEM_RAW.PNR"
+        ],
+        "rule": "UPPER(c.PNR)",
+        "kind": "derived",
+        "steps": [
+          "via VT_BOOKING_FX.PNR"
+        ],
+        "context": [
+          "MERGE update and insert"
+        ],
+        "start": 191,
+        "end": 207,
+        "target_table": "DM_ORDER.BOOKING_ITEM",
+        "producer": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_ORDER.SP_LOAD_BOOKING_ITEM.sql"
+      },
+      {
+        "target_column": "MEMBER_ID",
+        "sources": [
+          "LANDING.BOOKING_ITEM_RAW.MEMBER_ID"
+        ],
+        "rule": "src.MEMBER_ID",
+        "kind": "direct",
+        "steps": [],
+        "context": [
+          "MERGE update and insert"
+        ],
+        "start": 191,
+        "end": 207,
+        "target_table": "DM_ORDER.BOOKING_ITEM",
+        "producer": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_ORDER.SP_LOAD_BOOKING_ITEM.sql"
+      },
+      {
+        "target_column": "FLIGHT_DATE",
+        "sources": [
+          "LANDING.BOOKING_ITEM_RAW.FLIGHT_DATE"
+        ],
+        "rule": "src.FLIGHT_DATE",
+        "kind": "direct",
+        "steps": [],
+        "context": [
+          "MERGE update and insert"
+        ],
+        "start": 191,
+        "end": 207,
+        "target_table": "DM_ORDER.BOOKING_ITEM",
+        "producer": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_ORDER.SP_LOAD_BOOKING_ITEM.sql"
+      },
+      {
+        "target_column": "ORIGIN",
+        "sources": [
+          "LANDING.BOOKING_ITEM_RAW.ORIGIN"
+        ],
+        "rule": "src.ORIGIN",
+        "kind": "direct",
+        "steps": [],
+        "context": [
+          "MERGE update and insert"
+        ],
+        "start": 191,
+        "end": 207,
+        "target_table": "DM_ORDER.BOOKING_ITEM",
+        "producer": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_ORDER.SP_LOAD_BOOKING_ITEM.sql"
+      },
+      {
+        "target_column": "DESTINATION",
+        "sources": [
+          "LANDING.BOOKING_ITEM_RAW.DESTINATION"
+        ],
+        "rule": "src.DESTINATION",
+        "kind": "direct",
+        "steps": [],
+        "context": [
+          "MERGE update and insert"
+        ],
+        "start": 191,
+        "end": 207,
+        "target_table": "DM_ORDER.BOOKING_ITEM",
+        "producer": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_ORDER.SP_LOAD_BOOKING_ITEM.sql"
+      },
+      {
+        "target_column": "CABIN",
+        "sources": [
+          "LANDING.BOOKING_ITEM_RAW.CABIN"
+        ],
+        "rule": "src.CABIN",
+        "kind": "direct",
+        "steps": [],
+        "context": [
+          "MERGE update and insert"
+        ],
+        "start": 191,
+        "end": 207,
+        "target_table": "DM_ORDER.BOOKING_ITEM",
+        "producer": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_ORDER.SP_LOAD_BOOKING_ITEM.sql"
+      },
+      {
+        "target_column": "FARE_AMOUNT",
+        "sources": [
+          "LANDING.BOOKING_ITEM_RAW.FARE_AMOUNT",
+          "LANDING.BOOKING_ITEM_RAW.CURRENCY_CODE",
+          "REF.FX_RATE.RATE_TO_BASE"
+        ],
+        "rule": "CASE WHEN c.CURRENCY_CODE = v_base_currency THEN c.FARE_AMOUNT ELSE CAST(c.FARE_AMOUNT * f.RATE_TO_BASE AS DECIMAL(12, 2)) END",
+        "kind": "derived",
+        "steps": [
+          "via VT_BOOKING_FX.FARE_AMOUNT"
+        ],
+        "context": [
+          "MERGE update and insert"
+        ],
+        "start": 191,
+        "end": 207,
+        "target_table": "DM_ORDER.BOOKING_ITEM",
+        "producer": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_ORDER.SP_LOAD_BOOKING_ITEM.sql"
+      },
+      {
+        "target_column": "BOOKED_TS",
+        "sources": [
+          "LANDING.BOOKING_ITEM_RAW.BOOKED_TS"
+        ],
+        "rule": "src.BOOKED_TS",
+        "kind": "direct",
+        "steps": [],
+        "context": [
+          "MERGE update and insert"
+        ],
+        "start": 191,
+        "end": 207,
+        "target_table": "DM_ORDER.BOOKING_ITEM",
+        "producer": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_ORDER.SP_LOAD_BOOKING_ITEM.sql"
+      }
+    ]
+  }
 }

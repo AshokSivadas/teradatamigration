@@ -14,6 +14,7 @@ mig/                     coordinator and tools
   cli.py                 the mig commands (step order, gates, decisions)
   scanner/               estate scan: every repo in config.yaml -> one lineage graph
     estate.py            inventory, graph, levels, flags, records, diff
+    mapping.py           column mapping (source-to-target) for BTEQ and procedures
     code.py              BTEQ / SQL scripts and stored procedures
     informatica.py       PowerCenter workflow exports (XML)
     orchestration.py     Azkaban jobs and shell scripts
@@ -29,7 +30,7 @@ schemas/                 discovery and analysis record formats
 .claude/skills/teradata-to-pyspark/SKILL.md   shared conversion rules
 .claude/skills/scan/SKILL.md                  /scan: run the estate scan and explain it
 overrides/lineage.yaml   human corrections to the graph: confirmed sources, producers outside the code
-estate/                  scan outputs: inventory.csv, tables.csv, graph.json, scan_diff.json
+estate/                  scan outputs: inventory.csv, tables.csv, mapping.csv, graph.json, scan_diff.json
 sample/teradata/         copy of teradata-informatica-repo, used by the tests
 sample/run_sample.py     runs the sample parallel run offline
 sample/RUN_LOG.md        the recorded sample run
@@ -46,7 +47,7 @@ python -m venv .venv
 source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 git clone https://github.com/AshokSivadas/teradata-informatica-repo ../teradata-informatica-repo
-python -m pytest -q tests output     # 25 tests; Spark tests need Java
+python -m pytest -q tests output     # 30 tests; Spark tests need Java
 ```
 
 ## Migrate one table
@@ -79,7 +80,14 @@ python -m mig status
 | Levels: longest path from a source (L0), any depth; cycles grouped at one level | `estate/tables.csv` |
 | Flags: `no_producer_found`, `external_source`, `multiple_producers`, `control_table`, `no_consumer`, `cycle`, `incremental`, `unparsed_in_producer`, `dynamic_sql_in_producer`, `not_scheduled`, `no_ddl` | `estate/tables.csv` |
 | Records: one discovery record per produced table, with chain, reads, upstream and flags | `records/<TABLE>/scan.json` |
+| Column mapping: each target column's source columns, rule, steps (volatile tables, subqueries, Informatica expressions) and the joins and filters that apply | `records/<TABLE>/mapping.csv`, `estate/mapping.csv` |
 | Diff: new and removed edges, level and flag changes, changed records | `estate/scan_diff.json` |
+
+Column mapping kinds: `direct` (copied), `derived` (computed), `system` (CURRENT_DATE, a literal, a
+parameter), `unresolved` (SELECT *, a column that cannot be placed; flag `mapping_unresolved`),
+`not_loaded` (in the DDL, never written; flag `columns_not_loaded`), `unmapped` (no code to map).
+Unresolved columns are listed, never guessed. The mapping is part of `scan.json`, so a mapping change
+counts as a record change.
 
 A registered table whose record changes goes back to `discovered` (its analysis and approval no longer
 apply), and every scan is logged in the `scans` table of `state.db`. A loader found later is added either as
@@ -109,5 +117,5 @@ python -m mig reconcile DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR --old sample/out/old 
 ## Not built yet
 
 Stage handovers and open items (specified in the design document), the approval screen with SSO,
-PostgreSQL state, cutover and decommission scripts, column-level lineage, Informatica mapplets and
+PostgreSQL state, cutover and decommission scripts, column mapping for views and dynamic SQL, Informatica mapplets and
 reusable transformations, Azkaban `.flow` files, tables named in dynamic SQL.
