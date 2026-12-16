@@ -46,6 +46,8 @@ files yourself to produce lineage, and you never edit what it writes.
    confirmed source (`sources:`), a producer outside the code (`edges:`) or one table's facts (`tables:`
    with `add_reads`, `remove_reads`, `add_pii`), each with `author` and `reason`, to
    `overrides/overrides.yaml` and runs `/scan` again. If `/scan` refuses that file, show the message.
+   When someone asks to correct something else (a level, a mapping, a column type), say where it is
+   fixed instead, using the table in `overrides/README.md`.
 
 ## Outputs
 

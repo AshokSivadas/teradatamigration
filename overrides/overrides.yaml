@@ -1,6 +1,7 @@
 # Corrections to what /scan reads from the code. The only file people edit for discovery.
 # Read by /scan on every run; register never changes a record. Agents never edit this file.
 # Every entry under edges and tables needs author and reason, or /scan refuses the file.
+# What this file can and cannot change: overrides/README.md
 #
 # sources:      tables confirmed as true sources (nothing in the code loads them)
 #   - REF.FX_RATE

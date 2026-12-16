@@ -110,7 +110,8 @@ flags tables written in Teradata whose loader is not in the code).
 
 `overrides/overrides.yaml` has three sections: `sources` (tables confirmed as true sources), `edges`
 (loaders outside the scanned code) and `tables` (one table's `add_reads`, `remove_reads`, `add_pii`).
-Every entry needs `author` and `reason`; `/scan` refuses the file otherwise. Table corrections change the
+Every entry needs `author` and `reason`; `/scan` refuses the file otherwise. What it can and cannot
+change is listed in [overrides/README.md](overrides/README.md). Table corrections change the
 graph too, so levels, lineage and downstream records follow them.
 
 ## Run the sample against Teradata
