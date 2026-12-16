@@ -16,8 +16,9 @@ TABLE = "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR"
 
 
 def test_scanner_finds_lineage_chain_and_teradata_traps():
-    (rec,) = scan(ROOT / "sample/teradata", "accelerator-sample")
-    assert rec["object_id"] == f"table:{TABLE}"
+    recs = {r["object_id"]: r for r in scan(ROOT / "sample/teradata", "accelerator-sample")}
+    rec = recs[f"table:{TABLE}"]
+    assert rec["producer"]["type"] == "bteq" and rec["level"] == 3
     assert rec["reads"] == ["table:ADS_DOMAIN.MEMBER_TIER_HIST", "table:DM_ORDER.BOOKING_ITEM"]
     insert = next(s for s in rec["statements"] if s.get("type") == "INSERT")
     assert (insert["start"], insert["end"]) == (13, 42)

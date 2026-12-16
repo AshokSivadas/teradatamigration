@@ -1,0 +1,152 @@
+{
+  "object_id": "table:LANDING.BOOKING_ITEM_RAW",
+  "source_refs": {
+    "teradata-informatica-repo": "HEAD@f571657"
+  },
+  "producer": {
+    "type": "informatica",
+    "file": "informatica/wf_LND_BOOKING_DAILY.xml",
+    "repo": "teradata-informatica-repo",
+    "name": "m_LND_BOOKING_ITEM",
+    "lines": 414,
+    "chain": [
+      "teradata-informatica-repo:azkaban/infa_wf_lnd_booking_daily.job",
+      "teradata-informatica-repo:informatica/wf_LND_BOOKING_DAILY.xml#wf_LND_BOOKING_DAILY",
+      "teradata-informatica-repo:informatica/wf_LND_BOOKING_DAILY.xml#s_m_LND_BOOKING_ITEM",
+      "teradata-informatica-repo:informatica/wf_LND_BOOKING_DAILY.xml#m_LND_BOOKING_ITEM"
+    ],
+    "start": 59,
+    "end": 281
+  },
+  "other_producers": [],
+  "statements": [],
+  "transformations": [
+    {
+      "name": "SQ_BOOKING_EXTRACT",
+      "type": "Source Qualifier",
+      "start": 60,
+      "end": 80
+    },
+    {
+      "name": "FIL_EXCLUDE_TEST",
+      "type": "Filter",
+      "filter": "UPPER(LTRIM(RTRIM(IS_TEST_BOOKING))) != 'Y'",
+      "start": 81,
+      "end": 96
+    },
+    {
+      "name": "EXP_CLEANSE_BOOKING",
+      "type": "Expression",
+      "expressions": {
+        "o_BOOKING_ITEM_ID": "LTRIM(RTRIM(BOOKING_ITEM_ID))",
+        "o_PNR": "UPPER(LTRIM(RTRIM(PNR)))",
+        "o_MEMBER_ID": "IIF(LTRIM(RTRIM(MEMBER_ID)) = '', NULL, LTRIM(RTRIM(MEMBER_ID)))",
+        "o_FLIGHT_DATE": "IIF(IS_DATE(FLIGHT_DATE, 'YYYYMMDD'), TO_DATE(FLIGHT_DATE, 'YYYYMMDD'), NULL)",
+        "o_ORIGIN": "UPPER(ORIGIN)",
+        "o_DESTINATION": "UPPER(DESTINATION)",
+        "o_CABIN": "DECODE(UPPER(CABIN), 'F', 'F', 'J', 'J', 'W', 'W', 'Y')",
+        "o_FARE_AMOUNT": "IIF(IS_NUMBER(FARE_AMOUNT), TO_DECIMAL(FARE_AMOUNT, 2), 0)",
+        "o_CURRENCY_CODE": "IIF(ISNULL(CURRENCY_CODE) OR LTRIM(RTRIM(CURRENCY_CODE)) = '', 'JOD', UPPER(CURRENCY_CODE))",
+        "o_BOOKED_TS": "TO_DATE(BOOKED_TS, 'YYYY-MM-DD HH24:MI:SS')",
+        "o_SOURCE_SYSTEM": "'PSS'",
+        "o_BATCH_ID": "$$BATCH_ID",
+        "o_LOAD_TS": "SESSSTARTTIME",
+        "o_CANCELLED_TS": "IIF(UPPER(RECORD_TYPE) = 'C', SESSSTARTTIME, NULL)",
+        "o_CANCEL_REASON": "IIF(UPPER(RECORD_TYPE) = 'C', 'PSS_CANCEL', NULL)",
+        "o_RECORD_TYPE": "UPPER(LTRIM(RTRIM(RECORD_TYPE)))"
+      },
+      "start": 97,
+      "end": 127
+    },
+    {
+      "name": "RTR_BY_RECORD_TYPE",
+      "type": "Router",
+      "router_groups": {
+        "CANCELLED": "o_RECORD_TYPE = 'C'",
+        "ACTIVE": "IN(o_RECORD_TYPE, 'N', 'U')"
+      },
+      "start": 128,
+      "end": 198
+    }
+  ],
+  "schedule": {
+    "job": "infa_wf_lnd_booking_daily",
+    "waits": []
+  },
+  "reads": [
+    "external:file:BOOKING_EXTRACT"
+  ],
+  "writes": [
+    "table:LANDING.BOOKING_ITEM_RAW"
+  ],
+  "runtime_edges": [],
+  "columns": {
+    "BOOKING_ITEM_ID": {
+      "type": "VARCHAR(20)",
+      "casespecific": false
+    },
+    "PNR": {
+      "type": "CHAR(6)",
+      "casespecific": false
+    },
+    "MEMBER_ID": {
+      "type": "VARCHAR(40)",
+      "casespecific": false
+    },
+    "FLIGHT_DATE": {
+      "type": "DATE"
+    },
+    "ORIGIN": {
+      "type": "CHAR(3)",
+      "casespecific": false
+    },
+    "DESTINATION": {
+      "type": "CHAR(3)",
+      "casespecific": false
+    },
+    "CABIN": {
+      "type": "CHAR(1)",
+      "casespecific": false
+    },
+    "FARE_AMOUNT": {
+      "type": "DECIMAL(12, 2)"
+    },
+    "CURRENCY_CODE": {
+      "type": "CHAR(3)",
+      "casespecific": false
+    },
+    "BOOKED_TS": {
+      "type": "TIMESTAMP(0)"
+    },
+    "SOURCE_SYSTEM": {
+      "type": "VARCHAR(10)",
+      "casespecific": false
+    },
+    "BATCH_ID": {
+      "type": "INT"
+    },
+    "LOAD_TS": {
+      "type": "TIMESTAMP(0)"
+    }
+  },
+  "source_columns": {},
+  "pii": [
+    "MEMBER_ID",
+    "PNR"
+  ],
+  "level": 1,
+  "flags": [],
+  "consumers": [
+    "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM"
+  ],
+  "upstream": [
+    {
+      "node": "external:file:BOOKING_EXTRACT",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "external_source"
+      ]
+    }
+  ]
+}

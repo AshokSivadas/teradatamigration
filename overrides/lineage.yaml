@@ -1,0 +1,13 @@
+# Human corrections to the lineage graph. Read on every scan; never written by agents.
+#
+# sources:   tables confirmed as true sources (no loader to find)
+#   - REF.FX_RATE
+#
+# edges:     producers that are not in the scanned code (vendor feeds, external apps)
+#   - producer: treasury_fx_feed
+#     writes: REF.FX_RATE
+#     reads: [external:api:TREASURY_FX]
+#     author: data.architect
+#     reason: loaded by the treasury team's feed, outside these repos
+sources: []
+edges: []

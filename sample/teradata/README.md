@@ -1,6 +1,6 @@
-# Sample Teradata estate
+# Teradata and Informatica source estate
 
-A small but realistic estate for the accelerator demo. All systems and data are fictional.
+Source estate used by the migration accelerator (teradata-migration-new). Run every job and script from this repo root. All systems and data are fictional.
 
 ## Lineage, end to end
 
@@ -49,4 +49,4 @@ infa_wf_lnd_booking_daily
 
 ## Scanner coverage today
 
-`mig.scan` reads `ddl/`, `bteq/`, `azkaban/` and `scripts/`. It does not yet parse `procedures/` or `informatica/`; those files are here so that work can be built and tested.
+`mig.scan` (in teradata-migration-new) reads `ddl/`, `bteq/`, `azkaban/` and `scripts/`. It does not yet parse `procedures/` or `informatica/`.

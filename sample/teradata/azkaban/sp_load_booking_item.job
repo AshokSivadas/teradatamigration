@@ -1,3 +1,3 @@
 type=command
-command=sh sample/teradata/scripts/run_sp_load_booking_item.sh
+command=sh scripts/run_sp_load_booking_item.sh
 dependencies=infa_wf_lnd_booking_daily

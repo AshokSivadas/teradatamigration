@@ -1,9 +1,10 @@
 """State store for the migration accelerator.
 
-Three tables:
+Four tables:
   decisions  - insert-only history of every proposal, approval, rejection and override
   status     - the current step of each table
   owners     - which person may approve tables in each data domain
+  scans      - one row per estate scan: who ran it, which commits it read, what changed
 
 SQLite is used for the demo. The same schema works on PostgreSQL in production.
 """
@@ -43,6 +44,15 @@ CREATE TABLE IF NOT EXISTS status (
   assignee   TEXT,
   wave       INTEGER,
   updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS scans (
+  scan_id     INTEGER PRIMARY KEY AUTOINCREMENT,
+  actor       TEXT NOT NULL,
+  repos       TEXT NOT NULL,          -- JSON {repo: commit}
+  tables      INTEGER NOT NULL,
+  records     INTEGER NOT NULL,
+  changed     TEXT NOT NULL,          -- JSON list of tables whose record changed
+  created_at  TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS owners (
   domain   TEXT PRIMARY KEY,
@@ -125,6 +135,18 @@ class State:
             return list(self.conn.execute("SELECT * FROM status ORDER BY object_id"))
         return list(self.conn.execute(
             "SELECT * FROM status WHERE wave = ? ORDER BY object_id", (wave,)))
+
+    # ---------- scans ----------
+    def add_scan(self, actor: str, repos: dict, tables: int, records: int, changed: list[str]) -> int:
+        import json
+        cur = self.conn.execute(
+            "INSERT INTO scans(actor, repos, tables, records, changed, created_at) VALUES(?, ?, ?, ?, ?, ?)",
+            (actor, json.dumps(repos, sort_keys=True), tables, records, json.dumps(changed), _now()))
+        self.conn.commit()
+        return int(cur.lastrowid)
+
+    def scans(self) -> list[sqlite3.Row]:
+        return list(self.conn.execute("SELECT * FROM scans ORDER BY scan_id"))
 
     # ---------- decisions ----------
     def add_decision(self, object_id: str, analysis_hash: str, status: str, actor: str,

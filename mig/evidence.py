@@ -35,7 +35,7 @@ def _file_at_commit(repo_dir: Path, commit: str, path: str) -> str:
     return out.stdout
 
 
-def check(evidence: list[str], repos: dict[str, str]) -> list[str]:
+def check(evidence: list[str], repos: dict) -> list[str]:
     """Return a list of problems; an empty list means every citation checks out."""
     problems: list[str] = []
     for item in evidence:
@@ -49,6 +49,8 @@ def check(evidence: list[str], repos: dict[str, str]) -> list[str]:
             problems.append(f"bad line range: {item}")
             continue
         repo_dir = repos.get(c["repo"])
+        if isinstance(repo_dir, dict):
+            repo_dir = repo_dir.get("path")
         if repo_dir is None:
             problems.append(f"repository not configured: {c['repo']}")
             continue

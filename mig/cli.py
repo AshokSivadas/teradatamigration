@@ -8,6 +8,7 @@ The coordinator is ordinary software, not AI. It:
 
 Usage (from the repository root):
   python -m mig init
+  python -m mig scan [--table T] [--as <user>]            # whole estate: graph, levels, flags, records
   python -m mig register records/<TABLE>/discovery.json [--wave 1]
   python -m mig analyse <TABLE> [--note "..."]        # prepares the task; run /analyse in Claude Code
   python -m mig record-analysis <TABLE>                # validates and records the agent's analysis.json
@@ -119,8 +120,14 @@ def cmd_init(args) -> None:
     print(f"State ready; {len(cfg.get('owners') or {})} owner mapping(s) loaded.")
 
 
-def cmd_register(args) -> None:
-    src = Path(args.discovery)
+def content_hash(record: dict) -> str:
+    """Hash of a discovery record without commit ids, so an unrelated commit is not a change."""
+    return hash_json({k: v for k, v in record.items() if k not in ("source_refs", "input_hash")})
+
+
+def register(src: Path, wave: int | None = None) -> str:
+    """Validate a scan record and make it the table's discovery.json. Returns a one-line result.
+    A changed record moves the table back to 'discovered': its analysis and approval no longer apply."""
     record = json.loads(src.read_text(encoding="utf-8"))
     problems = validate(record, "discovery.schema.json")
     if problems:
@@ -128,7 +135,7 @@ def cmd_register(args) -> None:
     table = record["object_id"].removeprefix("table:")
     record = apply_discovery_overrides(record, table)
     record.pop("input_hash", None)
-    record["input_hash"] = hash_json(record)
+    record["input_hash"] = content_hash(record)
     d = table_dir(table)
     d.mkdir(parents=True, exist_ok=True)
     target = d / "discovery.json"
@@ -136,16 +143,84 @@ def cmd_register(args) -> None:
     if target.exists():
         old_hash = json.loads(target.read_text(encoding="utf-8")).get("input_hash")
     if old_hash == record["input_hash"]:
-        print(f"{table}: unchanged since last scan.")
-        return
+        return f"{table}: unchanged since last registration."
     if src.resolve() != target.resolve() or old_hash is not None:
         save_with_history(target, record)
     else:
         target.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     s = state()
-    s.set_stage(table, "discovered", wave=args.wave)
+    s.set_stage(table, "discovered", wave=wave)
     note = " (changed: earlier analysis and approval no longer apply)" if old_hash else ""
-    print(f"{table}: registered at stage 'discovered'{note}.")
+    return f"{table}: registered at stage 'discovered'{note}."
+
+
+def cmd_register(args) -> None:
+    print(register(Path(args.discovery), args.wave))
+
+
+def cmd_scan(args) -> None:
+    import getpass
+    from .scanner.estate import run
+    try:
+        r = run(load_config(), _root(), _root() / "estate", _records(),
+                args.columns_csv, args.usage_csv, args.dbql_csv)
+    except ValueError as e:
+        fail(str(e))
+    tables, d = r["tables"], r["diff"]
+    s = state()
+    registered = {row["object_id"]: row["stage"] for row in s.all_status()}
+
+    # Tables already in the workflow whose record changed go back to 'discovered'.
+    reset = []
+    for t in sorted(r["records"]):
+        if t in registered:
+            msg = register(_records() / t / "scan.json")
+            if "changed" in msg:
+                reset.append((t, registered[t]))
+    s.add_scan(args.user or getpass.getuser(), r["commits"], len(tables), len(r["records"]),
+               d.get("changed_records", []))
+
+    unparsed = sum(f.get("unparsed", 0) for f in r["files"])
+    print(f"Scanned {len(r['commits'])} repo(s): " + ", ".join(f"{k}@{v}" for k, v in r["commits"].items()))
+    print(f"Files {len(r['files'])} | objects {len(r['objects'])} | edges {len(r['edges'])} | "
+          f"tables {len(tables)} | records {len(r['records'])} | unparsed statements {unparsed}")
+    levels: dict[int, int] = {}
+    for i in tables.values():
+        levels[i["level"]] = levels.get(i["level"], 0) + 1
+    print("Levels: " + ", ".join(f"L{k}={v}" for k, v in sorted(levels.items())))
+    flagged = {t: i["flags"] for t, i in tables.items() if i["flags"]}
+    for t, f in sorted(flagged.items(), key=lambda x: (tables[x[0]]["level"], x[0])):
+        print(f"  L{tables[t]['level']} {t}: {', '.join(f)}")
+    if d.get("first_scan"):
+        print("First scan: no previous scan to compare.")
+    else:
+        for key in ("added_edges", "removed_edges", "new_tables", "removed_tables", "changed_records"):
+            if d.get(key):
+                print(f"{key.replace('_', ' ').capitalize()}: {len(d[key])}")
+                for x in d[key][:20]:
+                    print(f"  {x}")
+        for t, (a, b) in d.get("level_changes", {}).items():
+            print(f"Level changed: {t} L{a} -> L{b}")
+        if not any(d.get(k) for k in ("added_edges", "removed_edges", "new_tables", "removed_tables",
+                                      "changed_records", "level_changes")):
+            print("No changes since the previous scan.")
+    for t, old_stage in reset:
+        print(f"RE-APPROVAL NEEDED: {t} was at '{old_stage}'; its record changed, so it is back at 'discovered'.")
+    if args.table:
+        t = f"table:{args.table}"
+        rec = r["records"].get(args.table)
+        if rec is None:
+            fail(f"{args.table}: no producer found in the scanned repositories"
+                 + (f" (flags: {', '.join(tables[t]['flags'])})" if t in tables else " (table not seen at all)"))
+        print(f"\n{args.table}  level {rec['level']}  producer {rec['producer']['type']} "
+              f"{rec['producer']['repo']}:{rec['producer']['file']}")
+        print("  chain: " + " -> ".join(rec["producer"]["chain"]))
+        print("  upstream, by level:")
+        for u in rec["upstream"]:
+            print(f"  {'  ' * (rec['level'] - u['level'])}L{u['level']} {u['node']}"
+                  + (f"  [{', '.join(u['flags'])}]" if u["flags"] else ""))
+        print(f"  record: {_records() / args.table / 'scan.json'}")
+    print("Outputs: estate/inventory.csv, estate/tables.csv, estate/graph.json, estate/scan_diff.json, records/<TABLE>/scan.json")
 
 
 def cmd_analyse(args) -> None:
@@ -350,6 +425,13 @@ def main(argv: list[str] | None = None) -> None:
     sub = p.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("init").set_defaults(func=cmd_init)
+
+    sp = sub.add_parser("scan", help="scan every repository in config.yaml")
+    sp.add_argument("--table", help="also print this table's upstream scope")
+    sp.add_argument("--as", dest="user")
+    sp.add_argument("--columns-csv", type=Path); sp.add_argument("--usage-csv", type=Path)
+    sp.add_argument("--dbql-csv", type=Path, help="tables written per DBQL (column table_name)")
+    sp.set_defaults(func=cmd_scan)
 
     sp = sub.add_parser("register"); sp.add_argument("discovery"); sp.add_argument("--wave", type=int)
     sp.set_defaults(func=cmd_register)

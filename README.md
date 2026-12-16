@@ -12,7 +12,13 @@ first clean reconciliation run. See [sample/RUN_LOG.md](sample/RUN_LOG.md).
 ```text
 mig/                     coordinator and tools
   cli.py                 the mig commands (step order, gates, decisions)
-  scan.py                scanner: BTEQ, DDL, Azkaban, shell scripts -> discovery records
+  scanner/               estate scan: every repo in config.yaml -> one lineage graph
+    estate.py            inventory, graph, levels, flags, records, diff
+    code.py              BTEQ / SQL scripts and stored procedures
+    informatica.py       PowerCenter workflow exports (XML)
+    orchestration.py     Azkaban jobs and shell scripts
+    ddl.py, sql.py       DDL columns, statement splitting and parsing
+  scan.py                single-folder scan (kept for scripts and tests)
   state.py               decisions (insert-only), status, owners
   evidence.py            checks every citation exists at its commit
   reconcile.py           compares old and new outputs (PySpark)
@@ -21,7 +27,10 @@ schemas/                 discovery and analysis record formats
 .claude/agents/          designer.md, converter.md, reviewer.md
 .claude/commands/        /analyse, /convert, /review
 .claude/skills/teradata-to-pyspark/SKILL.md   shared conversion rules
-sample/teradata/         sample Teradata objects: DDL, seed, BTEQ, Azkaban job, shell scripts
+.claude/skills/scan/SKILL.md                  /scan: run the estate scan and explain it
+overrides/lineage.yaml   human corrections to the graph: confirmed sources, producers outside the code
+estate/                  scan outputs: inventory.csv, tables.csv, graph.json, scan_diff.json
+sample/teradata/         copy of teradata-informatica-repo, used by the tests
 sample/run_sample.py     runs the sample parallel run offline
 sample/RUN_LOG.md        the recorded sample run
 scripts/run_on_teradata_trial.py   runs the sample against a live Teradata system
@@ -36,14 +45,15 @@ tests/                   coordinator, reconciliation and sample tests
 python -m venv .venv
 source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python -m pytest -q tests output     # 18 tests; Spark tests need Java
+git clone https://github.com/AshokSivadas/teradata-informatica-repo ../teradata-informatica-repo
+python -m pytest -q tests output     # 25 tests; Spark tests need Java
 ```
 
 ## Migrate one table
 
 ```bash
 python -m mig init
-python -m mig.scan --root sample/teradata --repo-name accelerator-sample --out records
+python -m mig scan --as <you> [--table <TABLE>]   # in Claude Code: /scan [<TABLE>]
 python -m mig register records/<TABLE>/scan.json --wave 1
 python -m mig analyse <TABLE>                 # then in Claude Code: /analyse <TABLE>
 python -m mig record-analysis <TABLE>
@@ -55,6 +65,27 @@ python -m mig record-review <TABLE> --as <engineer>
 python -m mig reconcile <TABLE> --old <teradata export> --new <shadow output> --keys <KEY>
 python -m mig status
 ```
+
+## Scan
+
+`python -m mig scan` (or `/scan` in Claude Code) reads every repository listed under `repos` in
+`config.yaml` in one pass and builds one lineage graph.
+
+| Step | Output |
+| --- | --- |
+| Inventory: every file, classified (DDL, BTEQ, procedure, Informatica XML, Azkaban job, shell; seed data skipped) | `estate/inventory.csv` |
+| Parse: per file, what it writes, reads and calls, with line numbers | inside `estate/graph.json` |
+| Graph: writes, reads, calls (job -> script -> BTEQ -> procedure; job -> workflow -> session -> mapping), depends_on, triggers | `estate/graph.json` |
+| Levels: longest path from a source (L0), any depth; cycles grouped at one level | `estate/tables.csv` |
+| Flags: `no_producer_found`, `external_source`, `multiple_producers`, `control_table`, `no_consumer`, `cycle`, `incremental`, `unparsed_in_producer`, `dynamic_sql_in_producer`, `not_scheduled`, `no_ddl` | `estate/tables.csv` |
+| Records: one discovery record per produced table, with chain, reads, upstream and flags | `records/<TABLE>/scan.json` |
+| Diff: new and removed edges, level and flag changes, changed records | `estate/scan_diff.json` |
+
+A registered table whose record changes goes back to `discovered` (its analysis and approval no longer
+apply), and every scan is logged in the `scans` table of `state.db`. A loader found later is added either as
+code (add its repo to `config.yaml`) or in `overrides/lineage.yaml`; the next scan picks it up.
+Optional inputs: `--columns-csv` (DBC.ColumnsV), `--usage-csv`, `--dbql-csv` (tables written per DBQL,
+flags tables written in Teradata whose loader is not in the code).
 
 ## Run the sample against Teradata
 
@@ -78,4 +109,5 @@ python -m mig reconcile DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR --old sample/out/old 
 ## Not built yet
 
 Stage handovers and open items (specified in the design document), the approval screen with SSO,
-PostgreSQL state, cutover and decommission scripts.
+PostgreSQL state, cutover and decommission scripts, column-level lineage, Informatica mapplets and
+reusable transformations, Azkaban `.flow` files, tables named in dynamic SQL.

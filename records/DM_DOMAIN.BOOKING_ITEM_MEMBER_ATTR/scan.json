@@ -1,18 +1,21 @@
 {
   "object_id": "table:DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR",
   "source_refs": {
-    "accelerator-sample": "HEAD@94243fe"
+    "teradata-informatica-repo": "HEAD@f571657"
   },
   "producer": {
     "type": "bteq",
-    "file": "sample/teradata/bteq/booking_item_member_attr.bteq",
+    "file": "bteq/booking_item_member_attr.bteq",
+    "repo": "teradata-informatica-repo",
+    "name": "booking_item_member_attr.bteq",
     "lines": 49,
     "chain": [
-      "sample/teradata/azkaban/booking_item_member_attr.job",
-      "sample/teradata/scripts/run_booking_item_member_attr.sh",
-      "sample/teradata/bteq/booking_item_member_attr.bteq"
+      "teradata-informatica-repo:azkaban/booking_item_member_attr.job",
+      "teradata-informatica-repo:scripts/run_booking_item_member_attr.sh",
+      "teradata-informatica-repo:bteq/booking_item_member_attr.bteq"
     ]
   },
+  "other_producers": [],
   "statements": [
     {
       "kind": "bteq_command",
@@ -62,7 +65,7 @@
       "kind": "sql",
       "start": 45,
       "end": 45,
-      "type": "COLLECT",
+      "type": "COLLECT STATISTICS",
       "target": null,
       "sources": []
     },
@@ -82,7 +85,9 @@
       "end": 49
     }
   ],
+  "transformations": [],
   "schedule": {
+    "job": "booking_item_member_attr",
     "waits": [
       "check_booking_item",
       "check_member_tier_hist"
@@ -97,7 +102,7 @@
   ],
   "runtime_edges": [
     {
-      "via": "sample/teradata/scripts/run_booking_item_member_attr.sh",
+      "via": "teradata-informatica-repo:scripts/run_booking_item_member_attr.sh",
       "to": "airflow:dag_replicate_td_booking_item_member_attr"
     }
   ],
@@ -192,5 +197,78 @@
   "pii": [
     "MEMBER_ID",
     "PNR"
+  ],
+  "level": 3,
+  "flags": [],
+  "consumers": [
+    "external:airflow:dag_replicate_td_booking_item_member_attr"
+  ],
+  "upstream": [
+    {
+      "node": "table:ADS_DOMAIN.MEMBER_TIER_HIST",
+      "level": 2,
+      "producers": [
+        "proc:ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:DM_ORDER.BOOKING_ITEM",
+      "level": 2,
+      "producers": [
+        "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM"
+      ],
+      "flags": [
+        "dynamic_sql_in_producer"
+      ]
+    },
+    {
+      "node": "table:LANDING.BOOKING_CANCEL_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_BOOKING_ITEM"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:LANDING.BOOKING_ITEM_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_BOOKING_ITEM"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:LANDING.MEMBER_TIER_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_MEMBER_TIER"
+      ],
+      "flags": []
+    },
+    {
+      "node": "external:file:BOOKING_EXTRACT",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "external_source"
+      ]
+    },
+    {
+      "node": "external:oracle:LOYALTY.MEMBER_TIER",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "external_source"
+      ]
+    },
+    {
+      "node": "table:REF.FX_RATE",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "no_producer_found"
+      ]
+    }
   ]
 }

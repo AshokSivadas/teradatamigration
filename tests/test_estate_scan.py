@@ -1,0 +1,127 @@
+"""Estate scan: every repo once, one graph, levels, flags, records, diff and re-registration."""
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+import yaml
+
+from mig.scanner.estate import run
+from mig.scanner.sql import analyse_statement
+
+ROOT = Path(__file__).resolve().parent.parent
+SAMPLE = ROOT / "sample/teradata"
+
+
+def _scan(tmp_path, repos, overrides=None, write=True):
+    if overrides is not None:
+        (tmp_path / "overrides").mkdir(exist_ok=True)
+        (tmp_path / "overrides/lineage.yaml").write_text(yaml.safe_dump(overrides))
+    return run({"repos": repos}, tmp_path, tmp_path / "estate", tmp_path / "records", write=write)
+
+
+def test_sample_estate_levels_producers_and_flags(tmp_path):
+    r = _scan(tmp_path, {"src": {"path": str(SAMPLE)}})
+    t = r["tables"]
+    assert {k: v["level"] for k, v in t.items() if k.startswith("table:") and v["producers"]} == {
+        "table:LANDING.BOOKING_ITEM_RAW": 1, "table:LANDING.BOOKING_CANCEL_RAW": 1,
+        "table:LANDING.MEMBER_TIER_RAW": 1, "table:DM_ORDER.BOOKING_ITEM": 2,
+        "table:ADS_DOMAIN.MEMBER_TIER_HIST": 2, "table:ETL_CTRL.DQ_REJECT": 2,
+        "table:ETL_CTRL.JOB_RUN_LOG": 2, "table:DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR": 3}
+    assert t["table:REF.FX_RATE"]["flags"] == ["no_producer_found"]
+    assert t["external:oracle:LOYALTY.MEMBER_TIER"]["flags"] == ["external_source"]
+    assert "control_table" in t["table:ETL_CTRL.JOB_RUN_LOG"]["flags"]
+    assert "dynamic_sql_in_producer" in t["table:DM_ORDER.BOOKING_ITEM"]["flags"]
+    assert not any("not_scheduled" in v["flags"] for v in t.values())
+    assert sum(f.get("unparsed", 0) for f in r["files"]) == 0
+    assert not any(f["kind"] == "seed" and f.get("objects") for f in r["files"])   # seed rows are not producers
+    assert "ETL_CTRL.JOB_RUN_LOG" not in r["records"]                              # control tables get no record
+
+
+def test_records_carry_chain_reads_and_upstream(tmp_path):
+    recs = _scan(tmp_path, {"src": {"path": str(SAMPLE)}})["records"]
+    bk = recs["DM_ORDER.BOOKING_ITEM"]
+    assert bk["producer"]["type"] == "stored_procedure"
+    assert [c.split(":", 1)[1] for c in bk["producer"]["chain"]] == [
+        "azkaban/sp_load_booking_item.job", "scripts/run_sp_load_booking_item.sh",
+        "bteq/call_sp_load_booking_item.bteq", "procedures/DM_ORDER.SP_LOAD_BOOKING_ITEM.sql"]
+    # volatile tables are resolved to the real sources they were built from
+    assert bk["reads"] == ["table:LANDING.BOOKING_CANCEL_RAW", "table:LANDING.BOOKING_ITEM_RAW", "table:REF.FX_RATE"]
+    merge = next(s for s in bk["statements"] if s["type"] == "MERGE")
+    assert (merge["start"], merge["end"]) == (191, 207)
+    lnd = recs["LANDING.BOOKING_ITEM_RAW"]
+    assert lnd["producer"]["type"] == "informatica" and lnd["reads"] == ["external:file:BOOKING_EXTRACT"]
+    assert any(tr.get("filter") for tr in lnd["transformations"])
+    assert lnd["schedule"]["job"] == "infa_wf_lnd_booking_daily"
+    top = recs["DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR"]
+    assert {u["node"] for u in top["upstream"] if u["level"] == 0} == {
+        "external:file:BOOKING_EXTRACT", "external:oracle:LOYALTY.MEMBER_TIER", "table:REF.FX_RATE"}
+    assert top["runtime_edges"][0]["to"] == "airflow:dag_replicate_td_booking_item_member_attr"
+
+
+def test_unreadable_sql_is_reported_not_fatal():
+    assert analyse_statement("MERGE'")["type"] == "UNPARSED"
+
+
+def _bteq_repo(tmp_path, pairs):
+    repo = tmp_path / "repo"
+    (repo / "bteq").mkdir(parents=True)
+    for i, (src, tgt) in enumerate(pairs):
+        (repo / f"bteq/load_{i}.bteq").write_text(f"INSERT INTO {tgt} SELECT * FROM {src};\n")
+    return repo
+
+
+def test_any_depth_is_levelled(tmp_path):
+    chain = [(f"S.T{i}", f"S.T{i + 1}") for i in range(12)]
+    t = _scan(tmp_path, {"r": {"path": str(_bteq_repo(tmp_path, chain))}}, write=False)["tables"]
+    assert t["table:S.T0"]["level"] == 0 and t["table:S.T12"]["level"] == 12
+
+
+def test_cycle_is_grouped_and_flagged(tmp_path):
+    pairs = [("S.SRC", "S.A"), ("S.A", "S.B"), ("S.B", "S.A"), ("S.B", "S.C")]
+    t = _scan(tmp_path, {"r": {"path": str(_bteq_repo(tmp_path, pairs))}}, write=False)["tables"]
+    assert t["table:S.A"]["cycle_group"] == ["table:S.A", "table:S.B"]
+    assert "cycle" in t["table:S.B"]["flags"]
+    assert t["table:S.A"]["level"] == t["table:S.B"]["level"] == 1 and t["table:S.C"]["level"] == 2
+
+
+def test_found_source_is_picked_up_on_rescan(tmp_path):
+    repos = {"src": {"path": str(SAMPLE)}}
+    first = _scan(tmp_path, repos, overrides={})
+    assert first["diff"]["first_scan"]
+    again = _scan(tmp_path, repos, overrides={})
+    assert not again["diff"]["added_edges"] and not again["diff"]["changed_records"]
+    found = _scan(tmp_path, repos, overrides={"edges": [{
+        "producer": "treasury_fx_feed", "writes": "REF.FX_RATE", "reads": ["external:api:TREASURY_FX"],
+        "author": "data.architect", "reason": "loaded by the treasury team's feed, outside these repos"}]})
+    t, d = found["tables"], found["diff"]
+    assert t["table:REF.FX_RATE"]["level"] == 1 and t["table:REF.FX_RATE"]["flags"] == []
+    assert "writes: manual:treasury_fx_feed -> table:REF.FX_RATE" in d["added_edges"]
+    assert "DM_ORDER.BOOKING_ITEM" in d["changed_records"]          # its upstream changed
+    assert d["level_changes"]["table:REF.FX_RATE"] == [0, 1]
+
+
+def test_cli_scan_resets_approved_table_when_its_record_changes(tmp_path, monkeypatch, capsys):
+    from mig.cli import main
+    from mig.state import State
+    src = tmp_path / "td"
+    shutil.copytree(SAMPLE, src)
+    (tmp_path / "config.yaml").write_text(yaml.safe_dump({"repos": {"td": {"path": "td"}}}))
+    monkeypatch.chdir(tmp_path)
+    main(["init"]); main(["scan", "--as", "tester"])
+    main(["register", "records/DM_ORDER.BOOKING_ITEM/scan.json"])
+    State(tmp_path / "state.db").set_stage("DM_ORDER.BOOKING_ITEM", "approved")
+    main(["scan", "--as", "tester"])
+    assert State(tmp_path / "state.db").stage("DM_ORDER.BOOKING_ITEM") == "approved"   # nothing changed
+
+    p = src / "procedures/DM_ORDER.SP_LOAD_BOOKING_ITEM.sql"   # the procedure now also reads a new table
+    p.write_text(p.read_text().replace("FROM    REF.FX_RATE", "FROM    REF.FX_RATE_V2"))
+    capsys.readouterr()
+    main(["scan", "--as", "tester", "--table", "DM_ORDER.BOOKING_ITEM"])
+    out = capsys.readouterr().out
+    assert "RE-APPROVAL NEEDED: DM_ORDER.BOOKING_ITEM" in out
+    st = State(tmp_path / "state.db")
+    assert st.stage("DM_ORDER.BOOKING_ITEM") == "discovered"
+    assert len(st.scans()) == 3
+    diff = json.loads((tmp_path / "estate/scan_diff.json").read_text())
+    assert "table:REF.FX_RATE_V2" in diff["new_tables"]

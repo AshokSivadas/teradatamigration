@@ -1,0 +1,52 @@
+---
+name: scan
+description: Scan the whole Teradata estate (every repo in config.yaml) and explain the lineage, levels, flags and what changed. Use for "/scan" or "/scan <SCHEMA.TABLE>", or when asked to rescan, find a table's producer, or show the hierarchy.
+argument-hint: "[SCHEMA.TABLE]"
+---
+
+# /scan
+
+The scanner is deterministic Python. You run it and explain its output. You never parse the source
+files yourself to produce lineage, and you never edit what it writes.
+
+## Steps
+
+1. From the repository root run:
+   - `/scan` → `python -m mig scan --as <your user name>`
+   - `/scan SCHEMA.TABLE` → `python -m mig scan --as <user> --table SCHEMA.TABLE`
+   If it prints `REFUSED`, show the message and stop.
+
+2. Report, in this order and briefly:
+   - repos and commits scanned; counts of files, tables, records, unparsed statements
+   - tables per level (L0 = sources)
+   - flagged tables, grouped by flag
+   - changes since the previous scan (from the output or `estate/scan_diff.json`)
+   - every `RE-APPROVAL NEEDED` line, word for word: those tables went back to `discovered`
+   - for `/scan TABLE`: its producer, chain (job → script → code) and upstream tree
+
+3. Only for flags that need judgement, read the cited files and suggest a likely cause.
+   Write suggestions in your answer only:
+
+   | Flag | What to check |
+   |---|---|
+   | `no_producer_found` | Is it a real source (reference data, a feed)? Or is the loader in a repo not in `config.yaml`, or in dynamic SQL? |
+   | `unparsed_in_producer` | Which statement, and why sqlglot could not read it |
+   | `dynamic_sql_in_producer` | What table names the dynamic SQL can touch |
+   | `multiple_producers` | Are the writers separate loads or one load split across code? |
+   | `cycle` | Which statements make the loop |
+   | `not_scheduled` | Is the code dead, or run by a scheduler that is not scanned? |
+   | `no_consumer` | Candidate to retire; confirm with usage data |
+
+4. Never change `overrides/lineage.yaml`, `config.yaml`, `estate/` or `records/` yourself. A person adds a
+   confirmed source (`sources:`) or a producer outside the code (`edges:`) to `overrides/lineage.yaml` and
+   runs `/scan` again.
+
+## Outputs
+
+| File | Contents |
+|---|---|
+| `estate/inventory.csv` | Every file found, its kind, objects, statements, unparsed |
+| `estate/tables.csv` | Every table: level, producers, consumer count, flags |
+| `estate/graph.json` | Objects, edges (writes, reads, calls, depends_on, triggers, replicated_by), tables |
+| `estate/scan_diff.json` | Changes since the previous scan |
+| `records/<TABLE>/scan.json` | Discovery record for each produced table (input to `mig register`) |

@@ -1,0 +1,128 @@
+{
+  "object_id": "table:ADS_DOMAIN.MEMBER_TIER_HIST",
+  "source_refs": {
+    "teradata-informatica-repo": "HEAD@f571657"
+  },
+  "producer": {
+    "type": "stored_procedure",
+    "file": "procedures/ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST.sql",
+    "repo": "teradata-informatica-repo",
+    "name": "ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST",
+    "lines": 55,
+    "chain": [
+      "teradata-informatica-repo:azkaban/sp_load_member_tier_hist.job",
+      "teradata-informatica-repo:scripts/run_sp_load_member_tier_hist.sh",
+      "teradata-informatica-repo:bteq/call_sp_load_member_tier_hist.bteq",
+      "teradata-informatica-repo:procedures/ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST.sql"
+    ]
+  },
+  "other_producers": [],
+  "statements": [
+    {
+      "kind": "sql",
+      "start": 22,
+      "end": 26,
+      "type": "INSERT_VALUES",
+      "target": "ETL_CTRL.JOB_RUN_LOG",
+      "sources": []
+    },
+    {
+      "kind": "sql",
+      "start": 29,
+      "end": 46,
+      "type": "INSERT",
+      "target": "ADS_DOMAIN.MEMBER_TIER_HIST",
+      "sources": [
+        "LANDING.MEMBER_TIER_RAW"
+      ]
+    },
+    {
+      "kind": "sql",
+      "start": 50,
+      "end": 54,
+      "type": "INSERT_VALUES",
+      "target": "ETL_CTRL.JOB_RUN_LOG",
+      "sources": []
+    }
+  ],
+  "transformations": [],
+  "schedule": {
+    "job": "sp_load_member_tier_hist",
+    "waits": [
+      "infa_wf_lnd_booking_daily"
+    ]
+  },
+  "reads": [
+    "table:LANDING.MEMBER_TIER_RAW"
+  ],
+  "writes": [
+    "table:ADS_DOMAIN.MEMBER_TIER_HIST"
+  ],
+  "runtime_edges": [],
+  "columns": {
+    "MEMBER_ID": {
+      "type": "VARCHAR(40)",
+      "casespecific": false
+    },
+    "TIER_CODE": {
+      "type": "CHAR(10)",
+      "casespecific": false
+    },
+    "EFFECTIVE_DT": {
+      "type": "DATE"
+    },
+    "LOAD_TS": {
+      "type": "TIMESTAMP(0)"
+    }
+  },
+  "source_columns": {
+    "LANDING.MEMBER_TIER_RAW": {
+      "MEMBER_ID": {
+        "type": "VARCHAR(40)",
+        "casespecific": false
+      },
+      "TIER_CODE": {
+        "type": "CHAR(10)",
+        "casespecific": false
+      },
+      "EFFECTIVE_DT": {
+        "type": "DATE"
+      },
+      "SOURCE_UPDATED_TS": {
+        "type": "TIMESTAMP(0)"
+      },
+      "BATCH_ID": {
+        "type": "INT"
+      },
+      "LOAD_TS": {
+        "type": "TIMESTAMP(0)"
+      }
+    }
+  },
+  "pii": [
+    "MEMBER_ID"
+  ],
+  "level": 2,
+  "flags": [],
+  "consumers": [
+    "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq"
+  ],
+  "upstream": [
+    {
+      "node": "table:LANDING.MEMBER_TIER_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_MEMBER_TIER"
+      ],
+      "flags": []
+    },
+    {
+      "node": "external:oracle:LOYALTY.MEMBER_TIER",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "external_source"
+      ]
+    }
+  ]
+}

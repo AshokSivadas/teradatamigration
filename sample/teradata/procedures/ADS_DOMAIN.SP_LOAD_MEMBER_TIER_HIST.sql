@@ -8,7 +8,7 @@ REPLACE PROCEDURE ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST
    LANDING.MEMBER_TIER_RAW (landed by Informatica session s_m_LND_MEMBER_TIER).
    History is insert-only: a row is added when the member has no row for
    that effective date with the same tier.
-   Called by: sample/teradata/bteq/call_sp_load_member_tier_hist.bteq
+   Called by: bteq/call_sp_load_member_tier_hist.bteq
    --------------------------------------------------------------------------- */
 MAIN:
 BEGIN

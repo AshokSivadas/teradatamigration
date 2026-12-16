@@ -1,0 +1,380 @@
+{
+  "object_id": "table:DM_ORDER.BOOKING_ITEM",
+  "source_refs": {
+    "teradata-informatica-repo": "HEAD@f571657"
+  },
+  "producer": {
+    "type": "stored_procedure",
+    "file": "procedures/DM_ORDER.SP_LOAD_BOOKING_ITEM.sql",
+    "repo": "teradata-informatica-repo",
+    "name": "DM_ORDER.SP_LOAD_BOOKING_ITEM",
+    "lines": 277,
+    "chain": [
+      "teradata-informatica-repo:azkaban/sp_load_booking_item.job",
+      "teradata-informatica-repo:scripts/run_sp_load_booking_item.sh",
+      "teradata-informatica-repo:bteq/call_sp_load_booking_item.bteq",
+      "teradata-informatica-repo:procedures/DM_ORDER.SP_LOAD_BOOKING_ITEM.sql"
+    ]
+  },
+  "other_producers": [],
+  "statements": [
+    {
+      "kind": "sql",
+      "start": 51,
+      "end": 56,
+      "type": "INSERT_VALUES",
+      "target": "ETL_CTRL.JOB_RUN_LOG",
+      "sources": []
+    },
+    {
+      "kind": "sql",
+      "start": 61,
+      "end": 64,
+      "type": "INSERT_VALUES",
+      "target": "ETL_CTRL.JOB_RUN_LOG",
+      "sources": []
+    },
+    {
+      "kind": "sql",
+      "start": 66,
+      "end": 68,
+      "type": "SELECT",
+      "target": null,
+      "sources": [
+        "LANDING.BOOKING_ITEM_RAW"
+      ]
+    },
+    {
+      "kind": "sql",
+      "start": 73,
+      "end": 77,
+      "type": "INSERT_VALUES",
+      "target": "ETL_CTRL.JOB_RUN_LOG",
+      "sources": []
+    },
+    {
+      "kind": "sql",
+      "start": 85,
+      "end": 104,
+      "type": "CREATE_TABLE",
+      "target": "VT_BOOKING_CLEAN",
+      "sources": [
+        "LANDING.BOOKING_ITEM_RAW"
+      ]
+    },
+    {
+      "kind": "sql",
+      "start": 108,
+      "end": 124,
+      "type": "INSERT",
+      "target": "ETL_CTRL.DQ_REJECT",
+      "sources": [
+        "VT_BOOKING_CLEAN"
+      ]
+    },
+    {
+      "kind": "sql",
+      "start": 128,
+      "end": 133,
+      "type": "DELETE",
+      "target": "VT_BOOKING_CLEAN",
+      "sources": []
+    },
+    {
+      "kind": "sql",
+      "start": 140,
+      "end": 150,
+      "type": "CREATE_TABLE",
+      "target": "VT_FX_LATEST",
+      "sources": [
+        "REF.FX_RATE"
+      ]
+    },
+    {
+      "kind": "sql",
+      "start": 153,
+      "end": 159,
+      "type": "INSERT",
+      "target": "ETL_CTRL.DQ_REJECT",
+      "sources": [
+        "VT_BOOKING_CLEAN",
+        "VT_FX_LATEST"
+      ]
+    },
+    {
+      "kind": "sql",
+      "start": 164,
+      "end": 185,
+      "type": "CREATE_TABLE",
+      "target": "VT_BOOKING_FX",
+      "sources": [
+        "VT_BOOKING_CLEAN",
+        "VT_FX_LATEST"
+      ]
+    },
+    {
+      "kind": "sql",
+      "start": 187,
+      "end": 187,
+      "type": "SELECT",
+      "target": null,
+      "sources": [
+        "VT_BOOKING_FX"
+      ]
+    },
+    {
+      "kind": "sql",
+      "start": 191,
+      "end": 207,
+      "type": "MERGE",
+      "target": "DM_ORDER.BOOKING_ITEM",
+      "sources": [
+        "VT_BOOKING_FX"
+      ]
+    },
+    {
+      "kind": "sql",
+      "start": 211,
+      "end": 218,
+      "type": "INSERT_VALUES",
+      "target": "ETL_CTRL.JOB_RUN_LOG",
+      "sources": []
+    },
+    {
+      "kind": "sql",
+      "start": 225,
+      "end": 227,
+      "type": "SELECT",
+      "target": null,
+      "sources": [
+        "LANDING.BOOKING_CANCEL_RAW"
+      ],
+      "role": "cursor"
+    },
+    {
+      "kind": "sql",
+      "start": 229,
+      "end": 230,
+      "type": "DELETE",
+      "target": "DM_ORDER.BOOKING_ITEM",
+      "sources": [],
+      "loop_sources": [
+        "LANDING.BOOKING_CANCEL_RAW"
+      ]
+    },
+    {
+      "kind": "sql",
+      "start": 237,
+      "end": 241,
+      "type": "INSERT_VALUES",
+      "target": "ETL_CTRL.JOB_RUN_LOG",
+      "sources": []
+    },
+    {
+      "kind": "sql",
+      "start": 248,
+      "end": 248,
+      "type": "CALL",
+      "target": null,
+      "sources": [],
+      "calls": "DBC.SYSEXECSQL",
+      "dynamic_sql": true
+    },
+    {
+      "kind": "sql",
+      "start": 252,
+      "end": 252,
+      "type": "CALL",
+      "target": null,
+      "sources": [],
+      "calls": "DBC.SYSEXECSQL",
+      "dynamic_sql": true
+    },
+    {
+      "kind": "sql",
+      "start": 272,
+      "end": 275,
+      "type": "INSERT_VALUES",
+      "target": "ETL_CTRL.JOB_RUN_LOG",
+      "sources": []
+    }
+  ],
+  "transformations": [],
+  "schedule": {
+    "job": "sp_load_booking_item",
+    "waits": [
+      "infa_wf_lnd_booking_daily"
+    ]
+  },
+  "reads": [
+    "table:LANDING.BOOKING_CANCEL_RAW",
+    "table:LANDING.BOOKING_ITEM_RAW",
+    "table:REF.FX_RATE"
+  ],
+  "writes": [
+    "table:DM_ORDER.BOOKING_ITEM"
+  ],
+  "runtime_edges": [],
+  "columns": {
+    "BOOKING_ITEM_ID": {
+      "type": "VARCHAR(20)",
+      "casespecific": false
+    },
+    "PNR": {
+      "type": "CHAR(6)",
+      "casespecific": false
+    },
+    "MEMBER_ID": {
+      "type": "VARCHAR(40)",
+      "casespecific": false
+    },
+    "FLIGHT_DATE": {
+      "type": "DATE"
+    },
+    "ORIGIN": {
+      "type": "CHAR(3)",
+      "casespecific": false
+    },
+    "DESTINATION": {
+      "type": "CHAR(3)",
+      "casespecific": false
+    },
+    "CABIN": {
+      "type": "CHAR(1)",
+      "casespecific": false
+    },
+    "FARE_AMOUNT": {
+      "type": "DECIMAL(12, 2)"
+    },
+    "BOOKED_TS": {
+      "type": "TIMESTAMP(0)"
+    }
+  },
+  "source_columns": {
+    "LANDING.BOOKING_CANCEL_RAW": {
+      "BOOKING_ITEM_ID": {
+        "type": "VARCHAR(20)",
+        "casespecific": false
+      },
+      "CANCELLED_TS": {
+        "type": "TIMESTAMP(0)"
+      },
+      "CANCEL_REASON": {
+        "type": "VARCHAR(30)",
+        "casespecific": false
+      },
+      "BATCH_ID": {
+        "type": "INT"
+      },
+      "LOAD_TS": {
+        "type": "TIMESTAMP(0)"
+      }
+    },
+    "LANDING.BOOKING_ITEM_RAW": {
+      "BOOKING_ITEM_ID": {
+        "type": "VARCHAR(20)",
+        "casespecific": false
+      },
+      "PNR": {
+        "type": "CHAR(6)",
+        "casespecific": false
+      },
+      "MEMBER_ID": {
+        "type": "VARCHAR(40)",
+        "casespecific": false
+      },
+      "FLIGHT_DATE": {
+        "type": "DATE"
+      },
+      "ORIGIN": {
+        "type": "CHAR(3)",
+        "casespecific": false
+      },
+      "DESTINATION": {
+        "type": "CHAR(3)",
+        "casespecific": false
+      },
+      "CABIN": {
+        "type": "CHAR(1)",
+        "casespecific": false
+      },
+      "FARE_AMOUNT": {
+        "type": "DECIMAL(12, 2)"
+      },
+      "CURRENCY_CODE": {
+        "type": "CHAR(3)",
+        "casespecific": false
+      },
+      "BOOKED_TS": {
+        "type": "TIMESTAMP(0)"
+      },
+      "SOURCE_SYSTEM": {
+        "type": "VARCHAR(10)",
+        "casespecific": false
+      },
+      "BATCH_ID": {
+        "type": "INT"
+      },
+      "LOAD_TS": {
+        "type": "TIMESTAMP(0)"
+      }
+    },
+    "REF.FX_RATE": {
+      "CURRENCY_CODE": {
+        "type": "CHAR(3)",
+        "casespecific": false
+      },
+      "RATE_DATE": {
+        "type": "DATE"
+      },
+      "RATE_TO_BASE": {
+        "type": "DECIMAL(18, 8)"
+      }
+    }
+  },
+  "pii": [
+    "MEMBER_ID",
+    "PNR"
+  ],
+  "level": 2,
+  "flags": [
+    "dynamic_sql_in_producer"
+  ],
+  "consumers": [
+    "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq"
+  ],
+  "upstream": [
+    {
+      "node": "table:LANDING.BOOKING_CANCEL_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_BOOKING_ITEM"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:LANDING.BOOKING_ITEM_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_BOOKING_ITEM"
+      ],
+      "flags": []
+    },
+    {
+      "node": "external:file:BOOKING_EXTRACT",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "external_source"
+      ]
+    },
+    {
+      "node": "table:REF.FX_RATE",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "no_producer_found"
+      ]
+    }
+  ]
+}

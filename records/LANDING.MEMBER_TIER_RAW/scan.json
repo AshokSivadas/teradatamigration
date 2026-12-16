@@ -1,0 +1,98 @@
+{
+  "object_id": "table:LANDING.MEMBER_TIER_RAW",
+  "source_refs": {
+    "teradata-informatica-repo": "HEAD@f571657"
+  },
+  "producer": {
+    "type": "informatica",
+    "file": "informatica/wf_LND_BOOKING_DAILY.xml",
+    "repo": "teradata-informatica-repo",
+    "name": "m_LND_MEMBER_TIER",
+    "lines": 414,
+    "chain": [
+      "teradata-informatica-repo:azkaban/infa_wf_lnd_booking_daily.job",
+      "teradata-informatica-repo:informatica/wf_LND_BOOKING_DAILY.xml#wf_LND_BOOKING_DAILY",
+      "teradata-informatica-repo:informatica/wf_LND_BOOKING_DAILY.xml#s_m_LND_MEMBER_TIER",
+      "teradata-informatica-repo:informatica/wf_LND_BOOKING_DAILY.xml#m_LND_MEMBER_TIER"
+    ],
+    "start": 282,
+    "end": 331
+  },
+  "other_producers": [],
+  "statements": [],
+  "transformations": [
+    {
+      "name": "SQ_MEMBER_TIER",
+      "type": "Source Qualifier",
+      "sql_override": "SELECT MEMBER_TIER.MEMBER_NO, MEMBER_TIER.TIER, MEMBER_TIER.VALID_FROM, MEMBER_TIER.UPDATED_AT FROM LOYALTY.MEMBER_TIER WHERE MEMBER_TIER.UPDATED_AT > TO_DATE('$$LAST_EXTRACT_TS', 'YYYY-MM-DD HH24:MI:SS') AND MEMBER_TIER.STATUS = 'A'",
+      "start": 283,
+      "end": 294
+    },
+    {
+      "name": "EXP_MEMBER_TIER",
+      "type": "Expression",
+      "expressions": {
+        "o_MEMBER_ID": "LTRIM(RTRIM(MEMBER_NO))",
+        "o_TIER_CODE": "UPPER(LTRIM(RTRIM(TIER)))",
+        "o_EFFECTIVE_DT": "TRUNC(VALID_FROM, 'DD')",
+        "o_SOURCE_UPDATED_TS": "UPDATED_AT",
+        "o_BATCH_ID": "$$BATCH_ID",
+        "o_LOAD_TS": "SESSSTARTTIME"
+      },
+      "start": 295,
+      "end": 307
+    }
+  ],
+  "schedule": {
+    "job": "infa_wf_lnd_booking_daily",
+    "waits": []
+  },
+  "reads": [
+    "external:oracle:LOYALTY.MEMBER_TIER"
+  ],
+  "writes": [
+    "table:LANDING.MEMBER_TIER_RAW"
+  ],
+  "runtime_edges": [],
+  "columns": {
+    "MEMBER_ID": {
+      "type": "VARCHAR(40)",
+      "casespecific": false
+    },
+    "TIER_CODE": {
+      "type": "CHAR(10)",
+      "casespecific": false
+    },
+    "EFFECTIVE_DT": {
+      "type": "DATE"
+    },
+    "SOURCE_UPDATED_TS": {
+      "type": "TIMESTAMP(0)"
+    },
+    "BATCH_ID": {
+      "type": "INT"
+    },
+    "LOAD_TS": {
+      "type": "TIMESTAMP(0)"
+    }
+  },
+  "source_columns": {},
+  "pii": [
+    "MEMBER_ID"
+  ],
+  "level": 1,
+  "flags": [],
+  "consumers": [
+    "proc:ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST"
+  ],
+  "upstream": [
+    {
+      "node": "external:oracle:LOYALTY.MEMBER_TIER",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "external_source"
+      ]
+    }
+  ]
+}

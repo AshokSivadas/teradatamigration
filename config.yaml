@@ -1,12 +1,17 @@
 # Accelerator settings
 state_db: state.db
 
-# Local clones of the source repositories, used to check evidence citations.
-# The sample keeps its Teradata sources in this repository, under sample/teradata.
+# Source repositories. Each entry is  name: path  or  name: {path, scan, include, exclude}.
+#   path     local clone, relative to this repository
+#   scan     false = used only to check evidence citations, not scanned
+#   include  folders inside the repo to scan (default: the whole repo)
+#   exclude  extra glob patterns to skip (seed/ and tests/ are always skipped)
 repos:
-  accelerator-sample: .
-  # td-etl-scripts: ../sources/td-etl-scripts
-  # azkaban-jobs:   ../sources/azkaban-jobs
+  teradata-informatica-repo:
+    path: ../teradata-informatica-repo
+  accelerator-sample:              # copy of the same estate kept in this repo for the tests
+    path: .
+    scan: false
 
 # Who may approve tables in each data domain (the schema name).
 # In production these come from the company directory and logins come from SSO.

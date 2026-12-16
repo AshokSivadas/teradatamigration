@@ -1,6 +1,6 @@
 -- Landing, reference and ETL control tables for the sample estate.
--- LANDING tables are loaded by Informatica (sample/teradata/informatica/wf_LND_BOOKING_DAILY.xml).
--- The stored procedures in sample/teradata/procedures/ read them and build DM_ORDER and ADS_DOMAIN.
+-- LANDING tables are loaded by Informatica (informatica/wf_LND_BOOKING_DAILY.xml).
+-- The stored procedures in procedures/ read them and build DM_ORDER and ADS_DOMAIN.
 
 CREATE MULTISET TABLE LANDING.BOOKING_ITEM_RAW (
     BOOKING_ITEM_ID   VARCHAR(20)   NOT CASESPECIFIC NOT NULL,

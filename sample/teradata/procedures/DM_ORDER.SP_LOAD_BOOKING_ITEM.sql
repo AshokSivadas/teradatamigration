@@ -10,7 +10,7 @@ REPLACE PROCEDURE DM_ORDER.SP_LOAD_BOOKING_ITEM
 
    Upstream : Informatica wf_LND_BOOKING_DAILY (session s_m_LND_BOOKING_ITEM)
               lands LANDING.BOOKING_ITEM_RAW and LANDING.BOOKING_CANCEL_RAW.
-   Called by: sample/teradata/bteq/call_sp_load_booking_item.bteq (Azkaban job sp_load_booking_item)
+   Called by: bteq/call_sp_load_booking_item.bteq (Azkaban job sp_load_booking_item)
    Steps    :
      1  log start, check the batch has rows
      2  keep the latest landed row per booking item (volatile table)

@@ -1,0 +1,12 @@
+table,level,producers,consumers,flags
+external:file:BOOKING_EXTRACT,0,,1,external_source
+external:oracle:LOYALTY.MEMBER_TIER,0,,1,external_source
+table:REF.FX_RATE,0,,1,no_producer_found
+table:LANDING.BOOKING_CANCEL_RAW,1,infa:LANDING.m_LND_BOOKING_ITEM,1,
+table:LANDING.BOOKING_ITEM_RAW,1,infa:LANDING.m_LND_BOOKING_ITEM,1,
+table:LANDING.MEMBER_TIER_RAW,1,infa:LANDING.m_LND_MEMBER_TIER,1,
+table:ADS_DOMAIN.MEMBER_TIER_HIST,2,proc:ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST,1,
+table:DM_ORDER.BOOKING_ITEM,2,proc:DM_ORDER.SP_LOAD_BOOKING_ITEM,1,dynamic_sql_in_producer
+table:ETL_CTRL.DQ_REJECT,2,proc:DM_ORDER.SP_LOAD_BOOKING_ITEM,0,no_consumer;dynamic_sql_in_producer
+table:ETL_CTRL.JOB_RUN_LOG,2,proc:ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST;proc:DM_ORDER.SP_LOAD_BOOKING_ITEM,0,multiple_producers;control_table;dynamic_sql_in_producer
+table:DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR,3,script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq,1,

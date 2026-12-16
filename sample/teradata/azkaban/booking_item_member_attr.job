@@ -1,3 +1,3 @@
 type=command
-command=sh sample/teradata/scripts/run_booking_item_member_attr.sh
+command=sh scripts/run_booking_item_member_attr.sh
 dependencies=check_booking_item,check_member_tier_hist

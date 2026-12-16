@@ -1,2 +1,2 @@
 type=command
-command=sh sample/teradata/scripts/run_infa_workflow.sh LANDING wf_LND_BOOKING_DAILY
+command=sh scripts/run_infa_workflow.sh LANDING wf_LND_BOOKING_DAILY
