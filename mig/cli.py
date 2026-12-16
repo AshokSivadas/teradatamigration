@@ -79,31 +79,6 @@ def save_with_history(path: Path, record: dict) -> None:
     path.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def apply_discovery_overrides(record: dict, table: str) -> dict:
-    """Merge human corrections from overrides/discovery.yaml so they survive every re-scan."""
-    f = _root() / "overrides" / "discovery.yaml"
-    if not f.exists():
-        return record
-    all_overrides = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
-    o = all_overrides.get(table)
-    if not o:
-        return record
-    for t in o.get("add_reads", []):
-        if t not in record.setdefault("reads", []):
-            record["reads"].append(t)
-    for t in o.get("remove_reads", []):
-        record["reads"] = [r for r in record.get("reads", []) if r != t]
-    for edge in o.get("add_runtime_edges", []):
-        if edge not in record.setdefault("runtime_edges", []):
-            record["runtime_edges"].append(edge)
-    for col in o.get("add_pii", []):
-        if col not in record.setdefault("pii", []):
-            record["pii"].append(col)
-    record.setdefault("overrides_applied", []).append(
-        {"author": o.get("author", "unknown"), "reason": o.get("reason", "")})
-    return record
-
-
 def fail(msg: str) -> None:
     print(f"REFUSED: {msg}", file=sys.stderr)
     sys.exit(2)
@@ -127,13 +102,14 @@ def content_hash(record: dict) -> str:
 
 def register(src: Path, wave: int | None = None) -> str:
     """Validate a scan record and make it the table's discovery.json. Returns a one-line result.
+    Corrections are not applied here: /scan has already applied overrides/overrides.yaml.
     A changed record moves the table back to 'discovered': its analysis and approval no longer apply."""
     record = json.loads(src.read_text(encoding="utf-8"))
     problems = validate(record, "discovery.schema.json")
     if problems:
-        fail("discovery record invalid:\n  " + "\n  ".join(problems))
+        fail("discovery record invalid:\n  " + "\n  ".join(problems)
+             + "\nFix the scanner or overrides/overrides.yaml and run /scan again; never edit scan.json by hand.")
     table = record["object_id"].removeprefix("table:")
-    record = apply_discovery_overrides(record, table)
     record.pop("input_hash", None)
     record["input_hash"] = content_hash(record)
     d = table_dir(table)
@@ -164,7 +140,7 @@ def cmd_scan(args) -> None:
     try:
         r = run(load_config(), _root(), _root() / "estate", _records(),
                 args.columns_csv, args.usage_csv, args.dbql_csv)
-    except ValueError as e:
+    except ValueError as e:              # includes a refused overrides file
         fail(str(e))
     tables, d = r["tables"], r["diff"]
     s = state()

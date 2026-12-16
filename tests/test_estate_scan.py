@@ -16,7 +16,7 @@ SAMPLE = ROOT / "sample/teradata"
 def _scan(tmp_path, repos, overrides=None, write=True):
     if overrides is not None:
         (tmp_path / "overrides").mkdir(exist_ok=True)
-        (tmp_path / "overrides/lineage.yaml").write_text(yaml.safe_dump(overrides))
+        (tmp_path / "overrides/overrides.yaml").write_text(yaml.safe_dump(overrides))
     return run({"repos": repos}, tmp_path, tmp_path / "estate", tmp_path / "records", write=write)
 
 
@@ -143,3 +143,47 @@ def test_cli_scan_resets_approved_table_when_its_record_changes(tmp_path, monkey
     assert len(st.scans()) == 3
     diff = json.loads((tmp_path / "estate/scan_diff.json").read_text())
     assert "table:REF.FX_RATE_V2" in diff["new_tables"]
+
+
+def test_every_record_the_scanner_writes_passes_the_schema(tmp_path):
+    from mig.cli import validate
+    recs = _scan(tmp_path, {"src": {"path": str(SAMPLE)}})["records"]
+    assert {t: validate(r, "discovery.schema.json") for t, r in recs.items()} == {t: [] for t in recs}
+
+
+def test_overrides_without_author_or_reason_are_refused(tmp_path):
+    from mig.scanner.estate import OverrideError
+    with pytest.raises(OverrideError, match="'reason' is required"):
+        _scan(tmp_path, {"src": {"path": str(SAMPLE)}},
+              overrides={"tables": {"DM_MART.MEMBER_360": {"add_pii": ["FULL_NAME"], "author": "a"}}})
+    with pytest.raises(OverrideError, match="unknown section"):
+        _scan(tmp_path, {"src": {"path": str(SAMPLE)}}, overrides={"table": {}})
+
+
+def test_table_overrides_reach_graph_and_record(tmp_path):
+    r = _scan(tmp_path, {"src": {"path": str(SAMPLE)}}, overrides={"tables": {"DM_MART.MEMBER_360": {
+        "add_pii": ["FULL_NAME"], "add_reads": ["REF.COUNTRY"], "remove_reads": ["DM_LOYALTY.POINTS_BALANCE"],
+        "author": "data.architect", "reason": "country lookup in dynamic SQL; balance read is dead code"}}})
+    rec = r["records"]["DM_MART.MEMBER_360"]
+    assert "FULL_NAME" in rec["pii"]
+    assert "table:REF.COUNTRY" in rec["reads"] and "table:DM_LOYALTY.POINTS_BALANCE" not in rec["reads"]
+    assert rec["overrides_applied"][0]["author"] == "data.architect"
+    assert "proc:DM_MART.SP_BUILD_MEMBER_360" in r["tables"]["table:REF.COUNTRY"]["consumers"]   # in the graph too
+    assert "proc:DM_MART.SP_BUILD_MEMBER_360" not in r["tables"]["table:DM_LOYALTY.POINTS_BALANCE"]["consumers"]
+
+
+def test_register_refuses_a_bad_record_and_changes_nothing(tmp_path, monkeypatch, capsys):
+    from mig.cli import main
+    monkeypatch.chdir(tmp_path)
+    recs = _scan(tmp_path, {"src": {"path": str(SAMPLE)}})["records"]
+    bad = dict(recs["DM_ORDER.BOOKING_ITEM"])
+    bad["mapping"] = {"table_context": [], "columns": [dict(bad["mapping"]["columns"][0], kind="copied")]}
+    (tmp_path / "bad.json").write_text(json.dumps(bad))
+    main(["init"])
+    with pytest.raises(SystemExit):
+        main(["register", "bad.json"])
+    assert "never edit scan.json by hand" in capsys.readouterr().err
+    assert not (tmp_path / "records/DM_ORDER.BOOKING_ITEM/discovery.json").exists()
+    main(["register", "records/DM_ORDER.BOOKING_ITEM/scan.json"])
+    d = json.loads((tmp_path / "records/DM_ORDER.BOOKING_ITEM/discovery.json").read_text())
+    assert "overrides_applied" not in d                     # register applies nothing of its own

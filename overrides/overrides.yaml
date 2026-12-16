@@ -1,0 +1,24 @@
+# Corrections to what /scan reads from the code. The only file people edit for discovery.
+# Read by /scan on every run; register never changes a record. Agents never edit this file.
+# Every entry under edges and tables needs author and reason, or /scan refuses the file.
+#
+# sources:      tables confirmed as true sources (nothing in the code loads them)
+#   - REF.FX_RATE
+#
+# edges:        loaders outside the scanned code (vendor feeds, other teams' jobs)
+#   - producer: treasury_fx_feed
+#     writes: REF.FX_RATE
+#     reads: [external:api:TREASURY_FX]
+#     author: data.architect
+#     reason: loaded by the treasury team's feed, outside these repos
+#
+# tables:       facts about one table that the code does not show
+#   DM_MART.MEMBER_360:
+#     add_pii: [FULL_NAME]
+#     add_reads: [REF.COUNTRY]          # read through dynamic SQL
+#     remove_reads: []
+#     author: data.architect
+#     reason: name is personal data; country lookup happens in dynamic SQL
+sources: []
+edges: []
+tables: {}

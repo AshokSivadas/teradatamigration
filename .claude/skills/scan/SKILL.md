@@ -42,9 +42,10 @@ files yourself to produce lineage, and you never edit what it writes.
    | `mapping_unresolved` | Which columns, and what the code does there (SELECT *, unknown column) |
    | `columns_not_loaded` | Are those columns filled elsewhere, defaulted, or unused? |
 
-4. Never change `overrides/lineage.yaml`, `config.yaml`, `estate/` or `records/` yourself. A person adds a
-   confirmed source (`sources:`) or a producer outside the code (`edges:`) to `overrides/lineage.yaml` and
-   runs `/scan` again.
+4. Never change `overrides/overrides.yaml`, `config.yaml`, `estate/` or `records/` yourself. A person adds a
+   confirmed source (`sources:`), a producer outside the code (`edges:`) or one table's facts (`tables:`
+   with `add_reads`, `remove_reads`, `add_pii`), each with `author` and `reason`, to
+   `overrides/overrides.yaml` and runs `/scan` again. If `/scan` refuses that file, show the message.
 
 ## Outputs
 

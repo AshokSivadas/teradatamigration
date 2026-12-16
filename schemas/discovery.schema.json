@@ -1,24 +1,66 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Discovery record",
+  "title": "Discovery record (scan.json), written by /scan and checked by mig register",
   "type": "object",
-  "required": ["object_id", "source_refs", "producer", "reads", "writes", "columns"],
+  "required": ["object_id", "source_refs", "producer", "reads", "writes", "columns",
+               "level", "flags", "upstream", "consumers", "mapping"],
+  "additionalProperties": false,
+  "$defs": {
+    "node": {"type": "string", "pattern": "^(table:[A-Za-z0-9_$#]+\\.[A-Za-z0-9_$#]+|external:.+)$"},
+    "flag": {"enum": ["external_source", "external_target", "no_producer_found", "declared_source",
+                      "multiple_producers", "control_table", "no_consumer", "no_ddl", "cycle", "incremental",
+                      "unparsed_in_producer", "dynamic_sql_in_producer", "not_scheduled",
+                      "written_in_dbql_no_producer_in_code", "mapping_unresolved", "columns_not_loaded"]},
+    "mapping_row": {
+      "type": "object",
+      "required": ["target_table", "target_column", "kind", "sources", "rule", "steps", "context", "producer"],
+      "additionalProperties": false,
+      "properties": {
+        "target_table": {"type": "string"},
+        "target_column": {"type": "string", "minLength": 1},
+        "kind": {"enum": ["direct", "derived", "system", "unresolved", "not_loaded", "unmapped"]},
+        "sources": {"type": "array", "items": {"type": "string"}},
+        "rule": {"type": "string"},
+        "steps": {"type": "array", "items": {"type": "string"}},
+        "context": {"type": "array", "items": {"type": "string"}},
+        "producer": {"type": ["string", "null"]},
+        "repo": {"type": ["string", "null"]},
+        "path": {"type": ["string", "null"]},
+        "start": {"type": ["integer", "null"]},
+        "end": {"type": ["integer", "null"]}
+      }
+    }
+  },
   "properties": {
     "object_id": {"type": "string", "pattern": "^table:[A-Za-z0-9_]+\\.[A-Za-z0-9_]+$"},
-    "source_refs": {"type": "object", "additionalProperties": {"type": "string"}},
+    "source_refs": {"type": "object", "additionalProperties": {"type": "string", "pattern": "^HEAD@"}},
     "producer": {
       "type": "object",
-      "required": ["type", "file"],
+      "required": ["id", "type", "file", "repo", "name", "chain"],
       "properties": {
+        "id": {"type": "string"},
         "type": {"enum": ["bteq", "stored_procedure", "informatica", "other"]},
         "file": {"type": "string"},
+        "repo": {"type": "string"},
+        "name": {"type": "string"},
         "lines": {"type": "integer"},
+        "start": {"type": "integer"},
+        "end": {"type": "integer"},
         "chain": {"type": "array", "items": {"type": "string"}}
       }
     },
-    "schedule": {"type": "object"},
-    "reads": {"type": "array", "items": {"type": "string"}},
-    "writes": {"type": "array", "items": {"type": "string"}},
+    "other_producers": {
+      "type": "array",
+      "items": {"type": "object", "required": ["id", "repo", "file"]}
+    },
+    "statements": {"type": "array", "items": {"type": "object", "required": ["kind", "start", "end"]}},
+    "transformations": {"type": "array", "items": {"type": "object"}},
+    "schedule": {
+      "type": "object",
+      "properties": {"job": {"type": ["string", "null"]}, "waits": {"type": "array", "items": {"type": "string"}}}
+    },
+    "reads": {"type": "array", "items": {"$ref": "#/$defs/node"}},
+    "writes": {"type": "array", "items": {"$ref": "#/$defs/node"}, "minItems": 1},
     "runtime_edges": {
       "type": "array",
       "items": {"type": "object", "required": ["via", "to"],
@@ -33,7 +75,30 @@
         "properties": {"type": {"type": "string"}, "casespecific": {"type": "boolean"}}
       }
     },
+    "source_columns": {"type": "object"},
     "pii": {"type": "array", "items": {"type": "string"}},
+    "level": {"type": "integer", "minimum": 0},
+    "flags": {"type": "array", "items": {"$ref": "#/$defs/flag"}},
+    "consumers": {"type": "array", "items": {"type": "string"}},
+    "upstream": {
+      "type": "array",
+      "items": {"type": "object", "required": ["node", "level", "producers", "flags"],
+                "properties": {"node": {"$ref": "#/$defs/node"}, "level": {"type": "integer"},
+                               "producers": {"type": "array"}, "flags": {"type": "array", "items": {"$ref": "#/$defs/flag"}}}}
+    },
+    "mapping": {
+      "type": "object",
+      "required": ["table_context", "columns"],
+      "additionalProperties": false,
+      "properties": {
+        "table_context": {"type": "array", "items": {"type": "string"}},
+        "columns": {"type": "array", "items": {"$ref": "#/$defs/mapping_row"}}
+      }
+    },
+    "overrides_applied": {
+      "type": "array",
+      "items": {"type": "object", "required": ["author", "reason"]}
+    },
     "usage_90d": {"type": "object"},
     "input_hash": {"type": "string"}
   }

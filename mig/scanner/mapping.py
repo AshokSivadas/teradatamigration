@@ -8,7 +8,7 @@ Row format (one per target column):
   {target_column, sources: ["TABLE.COL", ...], rule, kind, steps: [...], context: [...], start, end}
   kind: direct (copied), derived (computed), system (no source column: CURRENT_DATE, literal, parameter),
         unresolved (SELECT *, a column that cannot be placed), not_loaded (in the DDL, never written),
-        unmapped (no code to map: a view or a producer named in overrides/lineage.yaml)
+        unmapped (no code to map: a view or a producer named in overrides/overrides.yaml)
 """
 from __future__ import annotations
 

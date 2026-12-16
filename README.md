@@ -30,7 +30,7 @@ schemas/                 discovery and analysis record formats
 .claude/commands/        /analyse, /convert, /review
 .claude/skills/teradata-to-pyspark/SKILL.md   shared conversion rules
 .claude/skills/scan/SKILL.md                  /scan: run the estate scan and explain it
-overrides/lineage.yaml   human corrections to the graph: confirmed sources, producers outside the code
+overrides/overrides.yaml the one file of human corrections to discovery, read by /scan
 estate/                  scan outputs: inventory.csv, tables.csv, mapping.csv, column_lineage.csv, graph.json, scan_diff.json
 sample/teradata/         copy of teradata-informatica-repo, used by the tests
 sample/run_sample.py     runs the sample parallel run offline
@@ -48,7 +48,7 @@ python -m venv .venv
 source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 git clone https://github.com/AshokSivadas/teradata-informatica-repo ../teradata-informatica-repo
-python -m pytest -q tests output     # 34 tests; Spark tests need Java
+python -m pytest -q tests output     # 38 tests; Spark tests need Java
 ```
 
 ## Migrate one table
@@ -97,9 +97,21 @@ Shared shell scripts that take the BTEQ file or DAG name from the job's argument
 
 A registered table whose record changes goes back to `discovered` (its analysis and approval no longer
 apply), and every scan is logged in the `scans` table of `state.db`. A loader found later is added either as
-code (add its repo to `config.yaml`) or in `overrides/lineage.yaml`; the next scan picks it up.
+code (add its repo to `config.yaml`) or in `overrides/overrides.yaml`; the next scan picks it up.
 Optional inputs: `--columns-csv` (DBC.ColumnsV), `--usage-csv`, `--dbql-csv` (tables written per DBQL,
 flags tables written in Teradata whose loader is not in the code).
+
+### Corrections and the register gate
+
+| Step | Reads | Does |
+| --- | --- | --- |
+| `/scan` | the code, `config.yaml`, `overrides/overrides.yaml` | builds the graph, applies the overrides, writes `scan.json` |
+| `register` | one `scan.json` | checks it against `schemas/discovery.schema.json`; if valid, writes `discovery.json` and sets the table to `discovered` |
+
+`overrides/overrides.yaml` has three sections: `sources` (tables confirmed as true sources), `edges`
+(loaders outside the scanned code) and `tables` (one table's `add_reads`, `remove_reads`, `add_pii`).
+Every entry needs `author` and `reason`; `/scan` refuses the file otherwise. Table corrections change the
+graph too, so levels, lineage and downstream records follow them.
 
 ## Run the sample against Teradata
 
@@ -116,7 +128,8 @@ python -m mig reconcile DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR --old sample/out/old 
 | --- | --- |
 | Agent missed something | `python -m mig analyse <TABLE> --note "..."`, then `/analyse` again |
 | You disagree with the decision | `python -m mig override <TABLE> disposition=RETIRE --as <you> --reason "..."` |
-| Discovery got a fact wrong | Add it to `overrides/discovery.yaml`, then register again |
+| Discovery got a fact wrong | Add it to `overrides/overrides.yaml` (with author and reason), run `/scan`, then register again |
+| `register` refused a record | Fix the scanner (shape bug) or `overrides/overrides.yaml` (wrong fact), run `/scan`; never edit `scan.json` |
 | Generated code is wrong | Edit and commit it; create `.human_edited` in its folder |
 | The mistake will repeat | Add a numbered rule to `.claude/skills/teradata-to-pyspark/SKILL.md` |
 

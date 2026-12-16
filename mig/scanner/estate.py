@@ -160,10 +160,10 @@ def build_graph(objects: dict, overrides: dict) -> list[dict]:
         e.update(extra)
         edges.append(e)
 
-    # human-provided producers (overrides/lineage.yaml)
+    # human-provided producers (overrides/overrides.yaml, section "edges")
     for m in overrides.get("edges", []) or []:
         oid = f"manual:{m['producer']}"
-        objects[oid] = {"id": oid, "kind": "manual", "repo": "overrides", "path": "overrides/lineage.yaml",
+        objects[oid] = {"id": oid, "kind": "manual", "repo": "overrides", "path": "overrides/overrides.yaml",
                         "name": m["producer"], "writes": [m["writes"]], "reads": m.get("reads", []), "calls": [],
                         "statements": [], "unparsed": 0, "dynamic_sql": False, "lines": 0,
                         "author": m.get("author", "unknown"), "reason": m.get("reason", "")}
@@ -285,6 +285,18 @@ def build_graph(objects: dict, overrides: dict) -> list[dict]:
         for t in sorted(tables):
             edges.append({"from": t, "to": e["to"], "kind": "replicated_by", "repo": e.get("repo"),
                           "path": e.get("path"), "start": e.get("start"), "end": e.get("end")})
+
+    # table-level corrections: reads to add or remove for the table's producers
+    for table, o in (overrides.get("tables") or {}).items():
+        t = _t(table)
+        prods = sorted({e["from"] for e in edges if e["kind"] == "writes" and e["to"] == t})
+        for r in o.get("remove_reads", []) or []:
+            edges[:] = [e for e in edges if not (e["kind"] == "reads" and e["from"] == _t(r) and e["to"] in prods)]
+        for r in o.get("add_reads", []) or []:
+            for p in prods[:1]:
+                edges.append({"from": _t(r), "to": p, "kind": "reads", "repo": "overrides",
+                              "path": "overrides/overrides.yaml", "author": o.get("author"), "reason": o.get("reason")})
+                objects[p]["reads"] = sorted(set(objects[p].get("reads", [])) | {r.removeprefix("table:")})
 
     uniq = {}
     for e in edges:
@@ -478,7 +490,7 @@ def mapping_rows_for_csv(m: dict, table: str, producer: dict) -> list[dict]:
 
 
 def make_record(t: str, info: dict, tables: dict, objects: dict, edges: list[dict], ddl: dict,
-                commits: dict, usage: dict) -> dict:
+                commits: dict, usage: dict, table_overrides: dict | None = None) -> dict:
     name = t.removeprefix("table:")
     prio = ["stored_procedure", "bteq", "sql_script", "infa_mapping", "view", "manual"]
     prods = sorted(info["producers"], key=lambda p: (prio.index(objects[p]["kind"]) if objects[p]["kind"] in prio else 9, p))
@@ -489,6 +501,9 @@ def make_record(t: str, info: dict, tables: dict, objects: dict, edges: list[dic
         reads = sorted({_t(x) for s in target_sts for x in s.get("resolved_sources", s.get("sources", []))} - {t})
     else:
         reads = sorted({_t(x) for x in main.get("reads", [])} - {t})
+    o = (table_overrides or {}).get(name) or {}
+    reads = sorted((set(reads) | {_t(r) for r in o.get("add_reads", []) or []})
+                   - {_t(r) for r in o.get("remove_reads", []) or []})
 
     upstream, todo, seen = [], list(reads), set()
     while todo:
@@ -537,6 +552,10 @@ def make_record(t: str, info: dict, tables: dict, objects: dict, edges: list[dic
         if kind in kinds and flag not in rec["flags"]:
             rec["flags"] = rec["flags"] + [flag]
             info["flags"].append(flag)
+    if o:
+        rec["pii"] = sorted(set(rec["pii"]) | set(o.get("add_pii", []) or []))
+        rec["overrides_applied"] = [{k: o[k] for k in sorted(o) if k not in ("author", "reason")}
+                                    | {"author": o["author"], "reason": o["reason"]}]
     if name.upper() in usage:
         rec["usage_90d"] = {"teradata_direct_users": usage[name.upper()]}
     return rec
@@ -570,6 +589,42 @@ def diff(old: dict | None, new: dict, old_hashes: dict, new_hashes: dict) -> dic
     }
 
 
+# ----------------------------------------------------------------------------------- overrides
+OVERRIDE_KEYS = {"sources", "edges", "tables"}
+TABLE_KEYS = {"add_reads", "remove_reads", "add_pii", "author", "reason"}
+
+
+class OverrideError(ValueError):
+    pass
+
+
+def load_overrides(path: Path) -> dict:
+    """overrides/overrides.yaml: the one place people correct what the scan cannot see in the code.
+
+      sources: [SCHEMA.T, ...]                        tables confirmed as true sources
+      edges:   [{producer, writes, reads, author, reason}]   loaders outside the scanned code
+      tables:  {SCHEMA.T: {add_reads, remove_reads, add_pii, author, reason}}   one table's facts
+
+    Every edge and table entry needs author and reason; anything else is refused."""
+    if not path.exists():
+        return {}
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    problems = [f"unknown section '{k}'" for k in data if k not in OVERRIDE_KEYS]
+    for i, e in enumerate(data.get("edges") or []):
+        for k in ("producer", "writes", "author", "reason"):
+            if not e.get(k):
+                problems.append(f"edges[{i}]: '{k}' is required")
+    for t, o in (data.get("tables") or {}).items():
+        if not re.match(r"^[A-Za-z0-9_]+\.[A-Za-z0-9_]+$", t):
+            problems.append(f"tables: '{t}' is not SCHEMA.TABLE")
+        o = o or {}
+        problems += [f"tables.{t}: unknown key '{k}'" for k in o if k not in TABLE_KEYS]
+        problems += [f"tables.{t}: '{k}' is required" for k in ("author", "reason") if not o.get(k)]
+    if problems:
+        raise OverrideError(f"{path} refused:\n  " + "\n  ".join(problems))
+    return data
+
+
 # ----------------------------------------------------------------------------------- run
 def run(cfg: dict, base: Path, estate_dir: Path, records_dir: Path,
         columns_csv: Path | None = None, usage_csv: Path | None = None, dbql_csv: Path | None = None,
@@ -577,8 +632,7 @@ def run(cfg: dict, base: Path, estate_dir: Path, records_dir: Path,
     repos = repos_to_scan(cfg, base)
     if not repos:
         raise ValueError("no repositories to scan: add them under 'repos' in config.yaml")
-    ov_file = base / "overrides" / "lineage.yaml"
-    overrides = (yaml.safe_load(ov_file.read_text(encoding="utf-8")) or {}) if ov_file.exists() else {}
+    overrides = load_overrides(base / "overrides" / "overrides.yaml")
 
     files = [f for r in repos for f in inventory(r)]
     commits = {r["name"]: git_commit(r["path"]) for r in repos}
@@ -601,7 +655,8 @@ def run(cfg: dict, base: Path, estate_dir: Path, records_dir: Path,
     records = {}
     for t, info in tables.items():
         if t.startswith("table:") and info["producers"] and "control_table" not in info["flags"]:
-            records[t.removeprefix("table:")] = make_record(t, info, tables, objects, edges, ddl, commits, usage)
+            records[t.removeprefix("table:")] = make_record(t, info, tables, objects, edges, ddl, commits, usage,
+                                                            overrides.get("tables") or {})
     new_hashes = {t: record_hash(r) for t, r in records.items()}
     col_lineage = lineage.build(records, tables)
 
