@@ -47,7 +47,7 @@ def build_task(table: str, discovery: dict, analysis: dict, analysis_hash: str, 
                human_edited: bool) -> dict:
     jobs = jobs_from_analysis(analysis)
     rows = discovery["mapping"]["columns"]
-    prod_info = {discovery["producer"]["id"]: discovery["producer"]}
+    prod_info = {discovery["producer"]["id"]: {**discovery["producer"], "schedule": discovery.get("schedule", {})}}
     for p in discovery.get("other_producers", []):
         prod_info[p["id"]] = p
     task_jobs = []
@@ -57,6 +57,8 @@ def build_task(table: str, discovery: dict, analysis: dict, analysis_hash: str, 
             "job": job,
             "files": {"job": f"{out_dir}/job_{job}.py", "tests": f"{out_dir}/test_{job}.py"},
             "producers": [{"id": p, "repo": prod_info.get(p, {}).get("repo"), "file": prod_info.get(p, {}).get("file"),
+                           "chain": prod_info.get(p, {}).get("chain", []),
+                           "schedule": prod_info.get(p, {}).get("schedule", {}),
                            "notes": next((x["notes"] for x in analysis["producers"] if x["producer"] == p), "")}
                           for p in producers],
             "output_columns": list(dict.fromkeys(r["target_column"] for r in mine)),

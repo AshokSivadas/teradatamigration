@@ -54,6 +54,15 @@ def test_records_carry_chain_reads_and_upstream(tmp_path):
         "bteq/call_sp_load_booking_item.bteq", "procedures/DM_ORDER.SP_LOAD_BOOKING_ITEM.sql"]
     # volatile tables are resolved to the real sources they were built from
     assert bk["reads"] == ["table:LANDING.BOOKING_CANCEL_RAW", "table:LANDING.BOOKING_ITEM_RAW", "table:REF.FX_RATE"]
+    # every producer of a table has its own chain and schedule (it was only the main producer's)
+    led = recs["DM_LOYALTY.POINTS_LEDGER"]
+    assert led["producer"]["id"] == "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS"
+    assert led["schedule"] == {"job": "sp_accrue_flight_points", "waits": ["check_booking_item", "check_member_tier_hist"]}
+    (other,) = led["other_producers"]
+    assert [c.split(":", 1)[1] for c in other["chain"]] == [
+        "azkaban/sp_load_points_ledger.job", "bteq/call_sp_load_points_ledger.bteq",
+        "procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql"]
+    assert other["schedule"] == {"job": "sp_load_points_ledger", "waits": ["sp_load_member"]}
     # a table with two producers reads what both read (it was only the main producer's reads)
     assert recs["DM_LOYALTY.POINTS_LEDGER"]["reads"] == [
         "table:ADS_DOMAIN.MEMBER", "table:ADS_DOMAIN.MEMBER_TIER_HIST", "table:DM_ORDER.BOOKING_ITEM",

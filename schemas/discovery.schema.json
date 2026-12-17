@@ -51,7 +51,12 @@
     },
     "other_producers": {
       "type": "array",
-      "items": {"type": "object", "required": ["id", "repo", "file"]}
+      "items": {"type": "object", "required": ["id", "repo", "file", "chain", "schedule"],
+                "properties": {"id": {"type": "string"}, "repo": {"type": "string"}, "file": {"type": "string"},
+                               "chain": {"type": "array", "items": {"type": "string"}},
+                               "schedule": {"type": "object", "required": ["job", "waits"],
+                                            "properties": {"job": {"type": ["string", "null"]},
+                                                           "waits": {"type": "array", "items": {"type": "string"}}}}}}
     },
     "statements": {"type": "array", "items": {"type": "object", "required": ["kind", "start", "end"]}},
     "transformations": {"type": "array", "items": {"type": "object"}},

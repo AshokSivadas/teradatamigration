@@ -256,7 +256,10 @@ def cmd_scan(args) -> None:
                                       "changed_records", "level_changes")):
             print("No changes since the previous scan.")
     for t, old_stage in reset:
-        print(f"RE-APPROVAL NEEDED: {t} was at '{old_stage}'; its record changed, so it is back at 'discovered'.")
+        if old_stage == "discovered":
+            print(f"Re-registered: {t}'s record changed; it was not analysed yet, so nothing needs approving again.")
+        else:
+            print(f"RE-APPROVAL NEEDED: {t} was at '{old_stage}'; its record changed, so it is back at 'discovered'.")
     gone_back = [(t, st) for t, st in reset if st != "discovered"]
     if gone_back:
         bar = "=" * 78

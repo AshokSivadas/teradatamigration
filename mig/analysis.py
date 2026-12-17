@@ -58,8 +58,9 @@ def build_task(table: str, discovery: dict, discovery_path: str, write_to: str, 
         "notes": notes,
         "producers": [{"id": discovery["producer"]["id"], "type": discovery["producer"]["type"],
                        "repo": discovery["producer"]["repo"], "file": discovery["producer"]["file"],
-                       "chain": discovery["producer"].get("chain", [])}]
-                     + [{"id": p["id"], "repo": p["repo"], "file": p["file"]}
+                       "chain": discovery["producer"].get("chain", []), "schedule": discovery.get("schedule", {})}]
+                     + [{"id": p["id"], "repo": p["repo"], "file": p["file"], "chain": p.get("chain", []),
+                         "schedule": p.get("schedule", {})}
                         for p in discovery.get("other_producers", [])],
         "cite_with": {repo: ref.split("@", 1)[-1] for repo, ref in refs.items()},
         "flags": discovery.get("flags", []),

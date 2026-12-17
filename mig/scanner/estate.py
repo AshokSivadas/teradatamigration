@@ -489,6 +489,13 @@ def mapping_rows_for_csv(m: dict, table: str, producer: dict) -> list[dict]:
     return out
 
 
+def other_producer(objects: dict, edges: list[dict], pid: str) -> dict:
+    """A producer after the main one, with its own chain (job -> script -> code) and schedule."""
+    chain, job = _chain(objects, edges, pid)
+    return {"id": pid, "repo": objects[pid]["repo"], "file": objects[pid]["path"], "chain": chain,
+            "schedule": {"job": job["name"] if job else None, "waits": job["dependencies"] if job else []}}
+
+
 def make_record(t: str, info: dict, tables: dict, objects: dict, edges: list[dict], ddl: dict,
                 commits: dict, usage: dict, table_overrides: dict | None = None) -> dict:
     name = t.removeprefix("table:")
@@ -535,7 +542,7 @@ def make_record(t: str, info: dict, tables: dict, objects: dict, edges: list[dic
         "object_id": t,
         "source_refs": {r: f"HEAD@{commits[r]}" for r in repos_used if r in commits},
         "producer": producer,
-        "other_producers": [{"id": p, "repo": objects[p]["repo"], "file": objects[p]["path"]} for p in prods[1:]],
+        "other_producers": [other_producer(objects, edges, p) for p in prods[1:]],
         "statements": [{k: v for k, v in s.items() if k != "resolved_sources" and not k.startswith("_")}
                        for s in main.get("statements", [])],
         "transformations": main.get("transformations", []),
