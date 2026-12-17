@@ -14,6 +14,7 @@ mig/                     coordinator and tools
   cli.py                 the mig commands (step order, gates, decisions)
   correct.py             mig correct: checked, previewed changes to overrides/overrides.yaml
   analysis.py            the analyse task and the record-analysis checks
+  conversion.py          the convert task, the record-conversion checks, file fingerprints
   plan.py                mig plan: proposed migration waves
   pending.py             mig pending: what is waiting on people, and on whom
   scanner/               estate scan: every repo in config.yaml -> one lineage graph
@@ -32,7 +33,8 @@ mig/                     coordinator and tools
 CLAUDE.md                project rules Claude Code loads in this repository
 schemas/                 discovery and analysis record formats
 .claude/agents/          designer.md, converter.md, reviewer.md
-.claude/commands/        /convert, /review
+.claude/commands/        /review
+.claude/skills/convert/SKILL.md               /convert: task, converter agent, record-conversion
 .claude/skills/analyse/SKILL.md               /analyse: task, designer agent, record-analysis
 .claude/skills/pending/SKILL.md               /pending: what is waiting on people
 .claude/skills/teradata-to-pyspark/SKILL.md   shared conversion rules
@@ -59,7 +61,7 @@ python -m venv .venv
 source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 git clone https://github.com/AshokSivadas/teradata-informatica-repo ../teradata-informatica-repo
-python -m pytest -q tests output     # 76 tests; Spark tests need Java
+python -m pytest -q tests output     # 87 tests; Spark tests need Java
 ```
 
 ## Migrate one table
@@ -74,8 +76,10 @@ python -m mig analyse <TABLE>                 # task for the designer agent
 #                                               designer agent writes records/<TABLE>/analysis.json
 python -m mig record-analysis <TABLE>         # gate: checks and records it
 python -m mig approve <TABLE> --as <owner>    # demo stand-in for SSO
-#                                               in Claude Code: /convert <TABLE>
-python -m mig record-conversion <TABLE>
+#                                               in Claude Code: /convert <TABLE>  (does the next three)
+python -m mig convert <TABLE>                 # task from the approved analysis
+#                                               converter agent writes output/pyspark/<TABLE>/
+python -m mig record-conversion <TABLE>       # gate: checks, runs the tests, fingerprints the files
 #                                               in Claude Code: /review <TABLE>
 python -m mig record-review <TABLE> --as <engineer>
 python -m mig reconcile <TABLE> --old <teradata export> --new <shadow output> --keys <KEY>
@@ -178,6 +182,24 @@ the first gaps, and the approve and reject commands. `/analyse` ends its answer 
 also migrated; tables no job runs are retire candidates; tables read by nothing in the code get a note
 to check BI usage; tables that need early attention (dynamic SQL, several producers, unresolved mapping)
 are marked. People decide the waves.
+
+### Convert
+
+`mig convert <TABLE>` only works for an approved analysis that is unchanged since approval. It writes
+`records/<TABLE>/task_convert.json`: one job per job name in the analysis, each with its producers,
+output columns and column mapping (with any corrections), the table-level joins and filters, the
+tables it may read, PII, and the items to cover (gaps `G1..`, flag decisions `F:<flag>`).
+
+The converter writes, per job, `job_<job>.py` and `test_<job>.py`, plus `coverage.json` and
+`conversion_notes.md`. Each job module defines `TARGET`, `READS`, `OUTPUT_COLUMNS` and `WRITE_MODE`
+as literals, a pure `build(inputs, params)` over input DataFrames, and `main()`.
+
+`record-conversion` refuses unless: every approved job and its tests exist; the constants are there
+and `TARGET` is the table; `READS` holds only tables discovery found; `OUTPUT_COLUMNS` has every mapped
+column and nothing outside the target; every gap and flag has a test in `coverage.json` that exists,
+or a written reason it cannot be tested; `conversion_notes.md` exists; and the tests pass. It then
+saves a fingerprint of the files (`conversion_record.json`). `record-review` refuses if any file
+changed after that, so the review is of the code that will run.
 
 ### Corrections and the register gate
 

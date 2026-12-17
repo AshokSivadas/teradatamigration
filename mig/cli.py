@@ -438,6 +438,7 @@ def cmd_override(args) -> None:
 
 
 def cmd_convert(args) -> None:
+    from . import conversion
     s = state()
     try:
         s.require_stage(args.table, ["approved"])
@@ -445,28 +446,48 @@ def cmd_convert(args) -> None:
         s.require_approval(args.table, hash_file(path))
     except GateError as e:
         fail(str(e))
+    d = table_dir(args.table)
+    a = json.loads(path.read_text(encoding="utf-8"))
+    disc = json.loads((d / "discovery.json").read_text(encoding="utf-8"))
+    if a["disposition"] != "REPLACE":
+        fail(f"the approved disposition is {a['disposition']}: there is nothing to convert")
     out = _output() / args.table
-    if out.exists() and (out / ".human_edited").exists():
-        print("Note: a person has edited this code; the agent must propose changes, not overwrite.")
-    print(f"Approved. In Claude Code, run:  /convert {args.table}")
-    print(f"Then record the result with:    python -m mig record-conversion {args.table}")
+    human = (out / ".human_edited").exists()
+    task = conversion.build_task(args.table, disc, a, hash_file(path), str(out), human)
+    if not task["jobs"]:
+        fail("the approved analysis converts no producer (no producer has action convert or merge_into_job)")
+    (d / "task_convert.json").write_text(json.dumps(task, indent=2) + "\n", encoding="utf-8")
+    print(f"Task prepared: {len(task['jobs'])} job(s) ({', '.join(j['job'] for j in task['jobs'])}), "
+          f"{len(task['items_to_cover'])} gap(s) and flag(s) to cover with tests.")
+    if human:
+        print("Note: a person has edited this code; the agent must write proposed_changes.md, not overwrite.")
+    print(f"In Claude Code: /convert {args.table}   (or the converter agent, then record-conversion)")
 
 
 def cmd_record_conversion(args) -> None:
+    from . import conversion
     s = state()
     try:
         s.require_stage(args.table, ["approved"])
         s.require_approval(args.table, hash_file(table_dir(args.table) / "analysis.json"))
     except GateError as e:
         fail(str(e))
+    d = table_dir(args.table)
+    a = json.loads((d / "analysis.json").read_text(encoding="utf-8"))
+    disc = json.loads((d / "discovery.json").read_text(encoding="utf-8"))
     out = _output() / args.table
-    jobs = list(out.glob("job_*.py")) if out.exists() else []
-    tests = list(out.glob("test_*.py")) if out.exists() else []
-    if not jobs or not tests:
-        fail(f"expected job_*.py and test_*.py under {out}")
+    problems, summary = conversion.check(args.table, disc, a, out)
+    if problems:
+        fail("conversion rejected:\n  " + "\n  ".join(problems))
+    record = {"table": args.table, "analysis_hash": hash_file(d / "analysis.json"),
+              "files": conversion.fingerprint(out), "tests": summary["test_result"],
+              "untested_items": summary["untested"]}
+    (out / "conversion_record.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
     s.set_stage(args.table, "converted")
-    print(f"{args.table}: converted ({len(jobs)} job file(s), {len(tests)} test file(s)). "
-          f"Next: /review {args.table}")
+    print(f"{args.table}: conversion recorded: {len(summary['jobs'])} job(s), {summary['tests']} test(s) "
+          f"({summary['test_result'] or 'tests not run'}), {summary['items']} gap(s)/flag(s) covered"
+          + (f", {len(summary['untested'])} without a test: {', '.join(summary['untested'])}" if summary["untested"] else ""))
+    print(f"  Fingerprint of {len(record['files'])} file(s) saved; the review must be of exactly these files.")
 
 
 def cmd_record_review(args) -> None:
@@ -475,7 +496,17 @@ def cmd_record_review(args) -> None:
         s.require_stage(args.table, ["converted"])
     except GateError as e:
         fail(str(e))
-    review = _output() / args.table / "review.json"
+    out = _output() / args.table
+    rec_file = out / "conversion_record.json"
+    if rec_file.exists():
+        from . import conversion
+        recorded = json.loads(rec_file.read_text(encoding="utf-8"))["files"]
+        now = conversion.fingerprint(out)
+        changed = sorted(f for f in set(recorded) | set(now) if recorded.get(f) != now.get(f))
+        if changed:
+            fail("the code changed after record-conversion (" + ", ".join(changed[:5])
+                 + "); run record-conversion again so the review covers the code that will run")
+    review = out / "review.json"
     if not review.exists():
         fail(f"{review} not found; run /review {args.table} first")
     r = json.loads(review.read_text(encoding="utf-8"))
@@ -625,7 +656,8 @@ def main(argv: list[str] | None = None) -> None:
     sp.set_defaults(func=cmd_override)
 
     sp = sub.add_parser("convert"); sp.add_argument("table"); sp.set_defaults(func=cmd_convert)
-    sp = sub.add_parser("record-conversion"); sp.add_argument("table"); sp.set_defaults(func=cmd_record_conversion)
+    sp = sub.add_parser("record-conversion"); sp.add_argument("table")
+    sp.set_defaults(func=cmd_record_conversion)
 
     sp = sub.add_parser("record-review"); sp.add_argument("table")
     sp.add_argument("--as", dest="user", required=True); sp.set_defaults(func=cmd_record_review)

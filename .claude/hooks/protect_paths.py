@@ -22,6 +22,7 @@ OWNED = [  # (pattern, the command that writes it)
     ("records/*/history/*", "the mig commands"),
     ("records/*/task_*.json", "python -m mig analyse / convert"),
     ("output/pyspark/*/reconciliation.json", "python -m mig reconcile"),
+    ("output/pyspark/*/conversion_record.json", "python -m mig record-conversion"),
     ("state.db", "the mig commands"),
     ("sample/teradata/*", "nobody: it is a copy of the source estate"),
     (".claude/hooks/*", "a person"),

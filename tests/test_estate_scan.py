@@ -280,6 +280,8 @@ def _hook(name, payload):
     ("output/pyspark/X/review.json", "converter", True),
     ("output/pyspark/X/review.json", "reviewer", False),
     ("output/pyspark/X/reconciliation.json", "converter", True),
+    ("output/pyspark/X/conversion_record.json", "converter", True),
+    ("output/pyspark/X/coverage.json", "converter", False),
 ])
 def test_path_hook(path, agent, blocked):
     payload = {"tool_input": {"file_path": str(ROOT / path)}}

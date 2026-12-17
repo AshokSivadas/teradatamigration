@@ -12,14 +12,14 @@ Approvals and decision overrides are human-only.
 
 | Path | What | Written by |
 |---|---|---|
-| `mig/` | Coordinator: `cli.py`, `scanner/`, `analysis.py`, `correct.py`, `plan.py`, `pending.py`, `state.py`, `evidence.py`, `reconcile.py` | Engineers |
+| `mig/` | Coordinator: `cli.py`, `scanner/`, `analysis.py`, `conversion.py`, `correct.py`, `plan.py`, `pending.py`, `state.py`, `evidence.py`, `reconcile.py` | Engineers |
 | `config.yaml` | Source repos (local clones), domain owners | Engineers |
 | `overrides/overrides.yaml` | People's corrections to discovery | `mig correct` only |
 | `estate/` | Scan outputs for the whole estate | `mig scan` only |
 | `records/<TABLE>/scan.json`, `mapping.csv`, `column_lineage.csv` | One table's discovery record | `mig scan` only |
 | `records/<TABLE>/discovery.json` | The registered record | `mig register` only |
 | `records/<TABLE>/analysis.json` | The analysis | designer agent |
-| `output/pyspark/<TABLE>/` | Job, tests, notes | converter agent; `review.json` by the reviewer |
+| `output/pyspark/<TABLE>/` | Jobs, tests, `coverage.json`, notes | converter agent; `review.json` by the reviewer; `conversion_record.json` by `mig record-conversion` |
 | `state.db` | Stages, decisions, scans | `mig` commands only (not in Git) |
 | `sample/teradata/` | Copy of the source estate, for tests | nobody |
 

@@ -66,7 +66,7 @@ def write_analysis(ws, **changes):
         "notes_applied": task["notes"],
     })
     for p in a["producers"]:
-        p.update({"action": "convert", "job": "job_booking_item_member_attr",
+        p.update({"action": "convert", "job": "booking_item_member_attr",
                   "notes": "the BTEQ insert that builds the table", "evidence": [cite]})
     for r in a["mapping_review"]:
         r.update({"verdict": "confirmed", "evidence": [cite]})
@@ -74,6 +74,28 @@ def write_analysis(ws, **changes):
         f.update({"decision": "handled in the conversion as described in the gaps", "evidence": ["discovery:flags"]})
     a.update(changes)
     (d / "analysis.json").write_text(json.dumps(a, indent=2))
+
+
+def write_conversion(ws, columns=None, reads=None, coverage=None, failing=False):
+    """Play the Converter: a job that meets the contract, its tests, coverage and notes."""
+    d = ws["work"] / "records" / TABLE
+    task = json.loads((d / "task_convert.json").read_text())
+    out = ws["work"] / "output" / "pyspark" / TABLE
+    out.mkdir(parents=True, exist_ok=True)
+    job = task["jobs"][0]
+    cols = job["output_columns"] if columns is None else columns
+    rd = task["allowed_reads"] if reads is None else reads
+    (out / f"job_{job['job']}.py").write_text(
+        f"TARGET = {TABLE!r}\nREADS = {rd!r}\nOUTPUT_COLUMNS = {cols!r}\nWRITE_MODE = 'overwrite'\n\n"
+        "def build(inputs, params):\n    return inputs\n\n\ndef main(argv=None):\n    pass\n")
+    (out / f"test_{job['job']}.py").write_text(
+        "def test_case_insensitive_member_join():\n    assert 'm001'.lower() == 'M001'.lower()\n\n\n"
+        f"def test_runs():\n    assert {not failing!r}\n")
+    items = coverage if coverage is not None else [
+        {"id": i["id"], "test": "test_case_insensitive_member_join", "how": "unit test"} for i in task["items_to_cover"]]
+    (out / "coverage.json").write_text(json.dumps({"items": items}))
+    (out / "conversion_notes.md").write_text("notes\n")
+    return out
 
 
 def stage():
@@ -289,9 +311,8 @@ def test_every_step_says_whether_a_person_must_act(ws, capsys):
     out = run("approve", TABLE, "--as", "loyalty.owner")
     assert "NEXT STEP (no human decision needed): convert" in out
 
-    job_dir = ws["work"] / "output" / "pyspark" / TABLE
-    job_dir.mkdir(parents=True, exist_ok=True)
-    (job_dir / "job_x.py").write_text("# job\n"); (job_dir / "test_x.py").write_text("# test\n")
+    main(["convert", TABLE])
+    job_dir = write_conversion(ws)
     out = run("record-conversion", TABLE)
     assert "ACTION NEEDED - REVIEW: the engineers must review the conversion and sign it off" in out
 
@@ -309,3 +330,56 @@ def test_every_step_says_whether_a_person_must_act(ws, capsys):
     st.set_stage(TABLE, "reconciled")
     capsys.readouterr(); _table_blocks([TABLE])
     assert "ACTION NEEDED - CUTOVER DECISION: loyalty.owner must decide the cutover" in capsys.readouterr().out
+
+
+
+# --------------------------------------------------------------------------- the conversion gate
+def _approved(ws):
+    main(["analyse", TABLE]); write_analysis(ws); main(["record-analysis", TABLE])
+    main(["approve", TABLE, "--as", "loyalty.owner"])
+    main(["convert", TABLE])
+    return json.loads((ws["work"] / "records" / TABLE / "task_convert.json").read_text())
+
+
+def test_convert_task_comes_from_the_approved_analysis(ws):
+    task = _approved(ws)
+    assert [j["job"] for j in task["jobs"]] == ["booking_item_member_attr"]
+    assert task["jobs"][0]["output_columns"][:2] == ["BOOKING_ITEM_ID", "PNR"]
+    assert [i["id"] for i in task["items_to_cover"]] == ["G1"]
+    assert "DM_ORDER.BOOKING_ITEM" in task["allowed_reads"]
+
+
+def test_good_conversion_is_recorded_with_a_fingerprint(ws):
+    _approved(ws)
+    out = write_conversion(ws)
+    main(["record-conversion", TABLE])
+    assert stage() == "converted"
+    rec = json.loads((out / "conversion_record.json").read_text())
+    assert "job_booking_item_member_attr.py" in rec["files"] and "passed" in rec["tests"]
+
+
+@pytest.mark.parametrize("kwargs, message", [
+    ({"columns": ["BOOKING_ITEM_ID"]}, "OUTPUT_COLUMNS lacks mapped column(s)"),
+    ({"reads": ["DM_ORDER.BOOKING_ITEM", "SECRET.TABLE"]}, "reads tables discovery did not find: SECRET.TABLE"),
+    ({"coverage": []}, "G1 is not covered"),
+    ({"coverage": [{"id": "G1", "test": "test_that_does_not_exist"}]}, "which does not exist"),
+    ({"coverage": [{"id": "G1", "test": None, "how": "n/a"}]}, "explain in 'how'"),
+    ({"failing": True}, "tests failed"),
+])
+def test_conversion_gate_refuses(ws, capsys, kwargs, message):
+    _approved(ws)
+    write_conversion(ws, **kwargs)
+    assert refused(["record-conversion", TABLE])
+    assert message in capsys.readouterr().err
+    assert stage() == "approved"
+
+
+def test_review_refused_when_code_changed_after_record_conversion(ws, capsys):
+    _approved(ws)
+    out = write_conversion(ws)
+    main(["record-conversion", TABLE])
+    (out / "review.json").write_text(json.dumps({"mismatches": [], "observations": []}))
+    job = next(out.glob("job_*.py"))
+    job.write_text(job.read_text() + "\n# edited after the gate\n")
+    assert refused(["record-review", TABLE, "--as", "an.engineer"])
+    assert "the code changed after record-conversion" in capsys.readouterr().err

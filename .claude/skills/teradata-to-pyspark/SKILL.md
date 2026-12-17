@@ -27,7 +27,8 @@ with the table where it was found, so every later table gets it right the first 
 ## Query constructs
 8. `QUALIFY ROW_NUMBER() OVER (...) = 1` becomes a `Window` with `F.row_number()` and a filter. Make the
    ORDER BY fully deterministic (add tie-breaker columns) or results can differ between runs.
-9. `MERGE INTO` becomes an Iceberg `MERGE INTO` statement or an explicit upsert; state which in the notes.
+9. `MERGE INTO` becomes an upsert into the configured output table: the table format's MERGE if it has
+   one, otherwise an explicit join-and-write. Set `WRITE_MODE = "merge"` and state which in the notes.
 10. Volatile and global temporary tables become intermediate DataFrames; do not persist them.
 11. `SEL` is `SELECT`; `ZEROIFNULL(x)` is `F.coalesce(x, F.lit(0))`; `NULLIFZERO(x)` is `F.when(x == 0, None).otherwise(x)`.
 
@@ -36,8 +37,10 @@ with the table where it was found, so every later table gets it right the first 
     these are housekeeping. Errors become job failures raised by Spark; statistics are not needed.
 
 ## Job structure
-13. Logic lives in `build(spark, params)`, which returns a DataFrame and has no side effects.
-14. Table names, dates and paths come from `params`.
+13. Each job module defines `TARGET`, `READS`, `OUTPUT_COLUMNS` and `WRITE_MODE` as literals, a pure
+    `build(inputs, params)` that takes input DataFrames by table name and returns the output, and a
+    `main()` that reads `READS`, calls `build` and writes `TARGET`. Tests call `build` with small DataFrames.
+14. Table names, dates and paths come from `params`; the run date is a parameter, never `current_date()`.
 15. Personal data columns listed in `pii` must not be printed or logged.
 
 ## Added from reviews and reconciliation
