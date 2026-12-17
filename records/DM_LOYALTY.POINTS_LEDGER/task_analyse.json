@@ -1,11 +1,9 @@
 {
   "table": "DM_LOYALTY.POINTS_LEDGER",
   "discovery": "/home/claude/teradatamigration/records/DM_LOYALTY.POINTS_LEDGER/discovery.json",
-  "discovery_hash": "sha256:cb2419d73e1307ab37e64ee623284478f4ac3398f5154945ca788be94f26b9c6",
+  "discovery_hash": "sha256:6686782efc5d7b3ae1ca97973c69193617a77326d52f4085704535e9b3fecaea",
   "write_to": "/home/claude/teradatamigration/records/DM_LOYALTY.POINTS_LEDGER/analysis.json",
-  "notes": [
-    "This repository has no td_eq helper and no fixed Iceberg target. Describe case-insensitive matching the way .claude/skills/teradata-to-pyspark/SKILL.md does (compare normalised keys, e.g. lower(rtrim(col)), never a raw equality), and describe the target only as the configured output table."
-  ],
+  "notes": [],
   "producers": [
     {
       "id": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
@@ -44,7 +42,7 @@
   ],
   "template": {
     "object_id": "DM_LOYALTY.POINTS_LEDGER",
-    "discovery_hash": "sha256:cb2419d73e1307ab37e64ee623284478f4ac3398f5154945ca788be94f26b9c6",
+    "discovery_hash": "sha256:6686782efc5d7b3ae1ca97973c69193617a77326d52f4085704535e9b3fecaea",
     "summary": "",
     "disposition": "",
     "approach": "",
