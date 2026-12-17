@@ -27,7 +27,7 @@ ACTIONS = ("add_pii", "add_reads", "remove_reads", "source", "loaded_by")
 
 HEADER = """\
 # Corrections to what /scan reads from the code. The only file people change for discovery.
-# Change it with `python -m mig correct` (or /override in Claude Code), not by hand:
+# Change it with `python -m mig correct` (or /correct in Claude Code), not by hand:
 # the command checks the entry, shows its impact and records the author.
 # /scan reads this file on every run; register never changes a record. Agents never edit it directly.
 # What this file can and cannot change: overrides/README.md

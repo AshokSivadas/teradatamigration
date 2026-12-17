@@ -17,7 +17,7 @@ python -m mig scan --as <you>
 # then commit overrides/overrides.yaml on a branch and open a pull request (code owners review it)
 ```
 
-In Claude Code, `/override` does the same from plain words ("FULL_NAME in MEMBER_360 is personal data")
+In Claude Code, `/correct` does the same from plain words ("FULL_NAME in MEMBER_360 is personal data")
 and asks before it records anything. `python -m mig correct --list` shows every correction.
 
 | Action | Means | Example |

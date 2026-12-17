@@ -165,7 +165,8 @@ def test_override_locks_and_resets(ws):
     write_analysis(ws)
     main(["record-analysis", TABLE])
     main(["approve", TABLE, "--as", "loyalty.owner"])
-    main(["override", TABLE, "disposition=RETIRE", "--as", "ashok", "--reason", "Dashboard retired"])
+    main(["override", TABLE, "disposition=RETIRE", "approach=not_applicable",
+          "--as", "ashok", "--reason", "The dashboard that reads it was retired", "--apply"])
     assert stage() == "analysed"                              # needs approval again
     assert refused(["analyse", TABLE])                        # agent may not overwrite a human version
     hist = ws["work"] / "records" / TABLE / "history"
@@ -466,3 +467,64 @@ def test_mismatch_blocks_sign_off_and_sends_the_table_back_to_convert(ws, capsys
     write_conversion(ws)
     main(["record-conversion", TABLE])
     assert stage() == "converted"
+
+
+
+# --------------------------------------------------------------------------- mig override (analysis)
+def _analysed(ws):
+    main(["analyse", TABLE]); write_analysis(ws); main(["record-analysis", TABLE])
+    return ws["work"] / "records" / TABLE / "analysis.json"
+
+
+def test_override_preview_writes_nothing(ws, capsys):
+    path = _analysed(ws)
+    before = path.read_text()
+    capsys.readouterr()
+    main(["override", TABLE, "column", "TIER_CODE", "note=checked with the loyalty team", "remove_gap", "1"])
+    out = capsys.readouterr().out
+    assert "column TIER_CODE" in out and "gap 1 removed" in out and "Nothing written" in out
+    assert path.read_text() == before
+
+
+def test_override_apply_changes_sections_and_records_who_and_what(ws, capsys):
+    path = _analysis = _analysed(ws)
+    cite = f"td-etl-scripts@{ws['commit']}:DATS/domain/booking_item_member_attr.bteq:12-61"
+    main(["override", TABLE,
+          "producer", "booking_item_member_attr.bteq", "job=bima_job", "notes=renamed by the team lead",
+          "column", "ROUTE", "verdict=corrected", "rule=TRIM(ORIGIN) || '-' || TRIM(DESTINATION)", f"evidence={cite}",
+          "confidence=0.9",
+          "--as", "team.lead", "--reason", "agreed in the design review", "--apply"])
+    a = json.loads(path.read_text())
+    assert a["authored_by"] == "human" and a["confidence"] == 0.9
+    assert a["producers"][0]["job"] == "bima_job"
+    route = next(r for r in a["mapping_review"] if r["target_column"] == "ROUTE")
+    assert route["verdict"] == "corrected" and cite in route["evidence"]
+    last = list(sqlite3.connect("state.db").execute("SELECT status, actor, reason FROM decisions ORDER BY rowid"))[-1]
+    assert last[0] == "overridden" and last[1] == "team.lead" and "column ROUTE" in last[2]
+    capsys.readouterr()
+    main(["pending", "--as", "loyalty.owner"])
+    assert f"[APPROVE] {TABLE}" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("changes, message", [
+    (["column", "ROUTE", "verdict=corrected"], "give the correct 'rule' and evidence"),
+    (["needs_human=false"], "needs_human must be true"),
+    (["add_evidence", "td-etl-scripts@0000000:DATS/x.bteq:1-2"], ""),
+    (["producer", "nothing_like_this", "job=x"], "matches 0 producers"),
+    (["column", "NOT_A_COLUMN", "note=x"], "matches 0 mapping rows"),
+    (["flag", "cycle", "decision=there is no cycle here"], "is not in this analysis"),
+    (["remove_gap", "9"], "remove_gap needs a gap number"),
+    (["colour=blue"], "cannot read"),
+])
+def test_override_refused_when_unclear_or_the_result_would_fail_the_gate(ws, capsys, changes, message):
+    path = _analysed(ws)
+    before = path.read_text()
+    assert refused(["override", TABLE, *changes, "--as", "x", "--reason", "a long enough reason", "--apply"])
+    assert message in capsys.readouterr().err
+    assert path.read_text() == before
+
+
+def test_override_apply_needs_a_person_and_a_reason(ws, capsys):
+    _analysed(ws)
+    assert refused(["override", TABLE, "confidence=0.9", "--apply"])
+    assert "--apply needs --as" in capsys.readouterr().err

@@ -10,14 +10,14 @@ Usage (from the repository root):
   python -m mig init
   python -m mig scan [--table T] [--as <user>]            # whole estate: graph, levels, flags, records
   python -m mig register <TABLE> [<TABLE> ...] [--wave 1]   # in Claude Code: /register
-  python -m mig correct <TABLE> <action> [values] --reason "..." [--apply]   # in Claude Code: /override
+  python -m mig correct <TABLE> <action> [values] --reason "..." [--apply]   # in Claude Code: /correct
   python -m mig plan                                       # propose waves -> estate/wave_plan.csv
   python -m mig pending [--as <person>]                    # what is waiting on people  (/pending)
   python -m mig analyse <TABLE> [--note "..."]        # prepares the task; run /analyse in Claude Code
   python -m mig record-analysis <TABLE>                # validates and records the agent's analysis.json
   python -m mig approve <TABLE> --as <user> [--reason "..."]
   python -m mig reject  <TABLE> --as <user> --reason "..."
-  python -m mig override <TABLE> disposition=RETIRE --as <user> --reason "..."
+  python -m mig override <TABLE> <changes> [--as <you> --reason "..." --apply]   # analysis; in Claude Code: /override
   python -m mig convert <TABLE>                        # gate check; run /convert in Claude Code
   python -m mig record-conversion <TABLE>
   python -m mig record-review <TABLE> --as <user>
@@ -407,34 +407,45 @@ def cmd_decide(args, status: str) -> None:
 
 
 def cmd_override(args) -> None:
+    """A person changes the analysis. Preview unless --apply; the result must pass the analysis gate."""
+    from . import analysis, override
     s = state()
     try:
         s.require_stage(args.table, ["analysed", "approved"])
     except GateError as e:
         fail(str(e))
-    path = table_dir(args.table) / "analysis.json"
+    d = table_dir(args.table)
+    path = d / "analysis.json"
     a = json.loads(path.read_text(encoding="utf-8"))
-    for kv in args.changes:
-        if "=" not in kv:
-            fail(f"expected key=value, got {kv}")
-        k, v = kv.split("=", 1)
-        if k in ("confidence",):
-            v = float(v)
-        elif k in ("needs_human",):
-            v = v.lower() == "true"
-        elif k in ("gaps", "reasons", "evidence"):
-            v = a.get(k, []) + [v]
-        a[k] = v
-    a["authored_by"] = "human"
-    problems = validate(a, "analysis.schema.json")
+    try:
+        new, changes = override.apply(a, args.changes)
+    except override.OverrideError as e:
+        fail(str(e))
+    problems = validate(new, "analysis.schema.json")
+    if not problems:
+        disc = json.loads((d / "discovery.json").read_text(encoding="utf-8"))
+        problems = analysis.check(new, disc, args.table, load_config().get("repos") or {})
+    print(f"Override of {args.table} analysis ({'apply' if args.apply else 'preview'}):")
+    for c in changes:
+        print(f"  {c}")
     if problems:
-        fail("override would make the analysis invalid:\n  " + "\n  ".join(problems))
-    save_with_history(path, a)
+        fail("the changed analysis would be refused:\n  " + "\n  ".join(problems))
+    print("  The changed analysis passes every record-analysis check.")
+    if new["disposition"] != a["disposition"]:
+        print(f"  Disposition changes {a['disposition']} -> {new['disposition']}: what /convert builds changes too.")
+    if not args.apply:
+        print("Nothing written. A person runs the same command with --as <you> --reason \"...\" --apply.")
+        return
+    if not args.user or not args.reason or len(args.reason.strip()) < 10:
+        fail("--apply needs --as <you> and a --reason of at least a few words")
+    save_with_history(path, new)
     h = hash_file(path)
-    s.add_decision(args.table, h, "overridden", actor=args.user, actor_role="engineer",
-                   disposition=a["disposition"], reason=args.reason)
+    role = "owner" if args.user == s.owner_of(args.table) else "engineer"
+    s.add_decision(args.table, h, "overridden", actor=args.user, actor_role=role,
+                   disposition=new["disposition"], reason=f"{args.reason} | changes: " + "; ".join(changes))
     s.set_stage(args.table, "analysed")
-    print(f"{args.table}: overridden by {args.user}; locked as human-made. Owner approval needed again.")
+    print(f"{args.table}: analysis overridden by {args.user}; locked as human-made (the designer will not "
+          "overwrite it). The owner must approve this version.")
 
 
 def cmd_convert(args) -> None:
@@ -727,8 +738,10 @@ def main(argv: list[str] | None = None) -> None:
         sp.add_argument("--reason", required=(name == "reject"))
         sp.set_defaults(func=lambda a, st=status: cmd_decide(a, st))
 
-    sp = sub.add_parser("override"); sp.add_argument("table"); sp.add_argument("changes", nargs="+")
-    sp.add_argument("--as", dest="user", required=True); sp.add_argument("--reason", required=True)
+    sp = sub.add_parser("override", help="a person changes the analysis (preview unless --apply)")
+    sp.add_argument("table"); sp.add_argument("changes", nargs="+")
+    sp.add_argument("--as", dest="user"); sp.add_argument("--reason")
+    sp.add_argument("--apply", action="store_true", help="record it (human-only)")
     sp.set_defaults(func=cmd_override)
 
     sp = sub.add_parser("convert"); sp.add_argument("table"); sp.set_defaults(func=cmd_convert)
@@ -752,10 +765,11 @@ def main(argv: list[str] | None = None) -> None:
 
     args = p.parse_args(argv)
     args.func(args)
-    if args.cmd in ("register", "approve", "reject", "override", "record-conversion", "record-review", "reconcile"):
+    if args.cmd in ("register", "approve", "reject", "record-conversion", "record-review", "reconcile") or \
+            (args.cmd == "override" and args.apply):
         _table_blocks(getattr(args, "tables", None) or [args.table])
     # every command that moves a table ends by saying what is now waiting on people
-    if args.cmd in ("scan", "register", "record-analysis", "approve", "reject", "override",
+    if args.cmd in ("scan", "register", "record-analysis", "approve", "reject",
                     "record-conversion", "record-review", "reconcile"):
         _footer()
 

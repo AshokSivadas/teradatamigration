@@ -14,7 +14,8 @@ recorded through the gate. `sample/pyspark_example/` is a hand-checked PySpark j
 ```text
 mig/                     coordinator and tools
   cli.py                 the mig commands (step order, gates, decisions)
-  correct.py             mig correct: checked, previewed changes to overrides/overrides.yaml
+  correct.py             mig correct: checked, previewed changes to overrides/overrides.yaml (discovery)
+  override.py            mig override: checked, previewed changes to an analysis
   analysis.py            the analyse task and the record-analysis checks
   conversion.py          the convert task, the record-conversion checks, file fingerprints
   review.py              the review task and the check-review / record-review checks
@@ -42,7 +43,8 @@ schemas/                 discovery and analysis record formats
 .claude/skills/teradata-to-pyspark/SKILL.md   shared conversion rules
 .claude/skills/scan/SKILL.md                  /scan: run the estate scan and explain it
 .claude/skills/register/SKILL.md              /register: put scanned tables into the workflow
-.claude/skills/override/SKILL.md              /override: record a person's correction to discovery
+.claude/skills/correct/SKILL.md               /correct: record a person's correction to discovery
+.claude/skills/override/SKILL.md              /override: preview a person's change to an analysis
 .claude/hooks/, .claude/settings.json         block agents from editing files owned by mig commands
 .github/CODEOWNERS                            owners who must review overrides, schemas, config, hooks
 overrides/overrides.yaml the one file of human corrections to discovery, read by /scan
@@ -63,7 +65,7 @@ python -m venv .venv
 source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 git clone https://github.com/AshokSivadas/teradata-informatica-repo ../teradata-informatica-repo
-python -m pytest -q                  # 98 tests; Spark tests need Java
+python -m pytest -q                  # 111 tests; Spark tests need Java
 ```
 
 ## Migrate one table
@@ -222,6 +224,25 @@ not exist, or says mismatch without listing it. `record-review` also refuses any
 goes back to `/convert` (allowed from `converted`) with the mismatches as the note. Sign-off is
 human-only: a hook stops Claude from running `record-review`.
 
+### Overriding an analysis
+
+Discovery facts are corrected with `/correct` (`mig correct`); an analysis is changed with
+`/override` (`mig override`). Both preview first and write only with `--apply`.
+
+| Change | Example |
+| --- | --- |
+| Top-level fields | `disposition=RETIRE approach=not_applicable confidence=0.9 needs_human=false summary="..."` |
+| A producer | `producer SP_ACCRUE_FLIGHT_POINTS action=merge_into_job job=points_ledger` |
+| A column's mapping | `column POINTS producer=SP_ACCRUE_FLIGHT_POINTS verdict=corrected rule="..." evidence=<citation>` |
+| A flag decision | `flag incremental decision="..."` |
+| Gaps, reasons, evidence | `add_gap "..."`, `remove_gap 3`, `add_reason "..."`, `add_evidence <citation>` |
+
+The changed analysis must pass every `record-analysis` check (schema, every producer, column and flag
+answered, a corrected column has a rule and evidence, citations exist, not made from an older
+discovery). `--apply` (human-only: the hook blocks Claude) saves the old version in `history/`, records
+an `overridden` decision with the person, the reason and the list of changes, locks the analysis as
+human-made, and puts the table back to `analysed` for the owner to approve this version.
+
 ### Corrections and the register gate
 
 | Step | Reads | Does |
@@ -229,7 +250,7 @@ human-only: a hook stops Claude from running `record-review`.
 | `/scan` | the code, `config.yaml`, `overrides/overrides.yaml` | builds the graph, applies the overrides, writes `scan.json` |
 | `register` | one `scan.json` | checks it against `schemas/discovery.schema.json`; if valid, writes `discovery.json` and sets the table to `discovered` |
 
-Corrections are made with `python -m mig correct` (or `/override`), which previews the impact before
+Corrections are made with `python -m mig correct` (or `/correct`), which previews the impact before
 writing. `overrides/overrides.yaml` has three sections: `sources` (tables confirmed as true sources), `edges`
 (loaders outside the scanned code) and `tables` (one table's `add_reads`, `remove_reads`, `add_pii`).
 Every entry needs `author` and `reason`; `/scan` refuses the file otherwise. What it can and cannot
@@ -253,8 +274,8 @@ been through review in the workflow.
 | Problem | Do this |
 | --- | --- |
 | Agent missed something | `python -m mig analyse <TABLE> --note "..."`, then `/analyse` again |
-| You disagree with the decision | `python -m mig override <TABLE> disposition=RETIRE --as <you> --reason "..."` |
-| Discovery got a fact wrong | `python -m mig correct ...` (or `/override`): preview, `--apply`, `/scan`, then register again |
+| You disagree with the analysis | `python -m mig override <TABLE> <changes>` to preview (or `/override`), then add `--as <you> --reason "..." --apply` |
+| Discovery got a fact wrong | `python -m mig correct ...` (or `/correct`): preview, `--apply`, `/scan`, then register again |
 | `register` refused a record | Fix the scanner (shape bug) or `overrides/overrides.yaml` (wrong fact), run `/scan`; never edit `scan.json` |
 | Generated code is wrong | Edit and commit it; create `.human_edited` in its folder |
 | The mistake will repeat | Add a numbered rule to `.claude/skills/teradata-to-pyspark/SKILL.md` |

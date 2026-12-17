@@ -299,6 +299,8 @@ def test_path_hook(path, agent, blocked):
     ("python -m mig approve DM_MART.MEMBER_360 --as owner", True),
     ("python -m mig record-review DM_MART.MEMBER_360 --as me", True),
     ("python -m mig check-review DM_MART.MEMBER_360", False),
+    ("python -m mig override DM_MART.MEMBER_360 disposition=RETIRE", False),                        # preview
+    ("python -m mig override DM_MART.MEMBER_360 disposition=RETIRE --as me --reason x --apply", True),
     ("sed -i 's/a/b/' overrides/overrides.yaml", True),
     ("echo x > records/DM_MART.MEMBER_360/scan.json", True),
     ("sqlite3 state.db \"UPDATE status SET stage='approved'\"", True),

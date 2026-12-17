@@ -13,7 +13,7 @@ import os
 import sys
 
 OWNED = [  # (pattern, the command that writes it)
-    ("overrides/*", "python -m mig correct (or /override)"),
+    ("overrides/*", "python -m mig correct (or /correct)"),
     ("estate/*", "python -m mig scan (or /scan)"),
     ("records/*/scan.json", "python -m mig scan"),
     ("records/*/mapping.csv", "python -m mig scan"),
