@@ -345,3 +345,16 @@ def test_every_producer_is_fully_described_in_multi_producer_records(tmp_path):
     led = multi["DM_LOYALTY.POINTS_LEDGER"]
     second = [s for s in led["statements"] if s["producer"] == "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER"]
     assert {s["type"] for s in second} >= {"INSERT", "MERGE"}          # ledger insert and the POINTS_BALANCE merge
+
+
+
+def test_register_on_a_fresh_clone_enters_the_workflow(tmp_path, monkeypatch, capsys):
+    """discovery.json comes with the repository, state.db does not: registering must still add the table."""
+    from mig.cli import main
+    from mig.state import State
+    monkeypatch.chdir(tmp_path)
+    _scan(tmp_path, {"src": {"path": str(SAMPLE)}})
+    main(["init"]); main(["register", "DM_ORDER.BOOKING_ITEM"])
+    (tmp_path / "state.db").unlink()                       # someone else's clone: same files, no state
+    main(["init"]); main(["register", "DM_ORDER.BOOKING_ITEM"])
+    assert State(tmp_path / "state.db").stage("DM_ORDER.BOOKING_ITEM") == "discovered"

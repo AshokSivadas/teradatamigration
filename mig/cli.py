@@ -122,9 +122,13 @@ def register(src: Path, wave: int | None = None) -> str:
     if target.exists():
         old_hash = json.loads(target.read_text(encoding="utf-8")).get("input_hash")
     if old_hash == record["input_hash"]:
+        s = state()
+        if s.stage(table) is None:
+            # same record, but this state.db has never seen the table (a fresh clone): enter it in the workflow
+            s.set_stage(table, "discovered", wave=wave)
+            return f"{table}: registered at stage 'discovered' (record unchanged; new to this state database)."
         if wave is not None:
-            s = state()
-            s.set_stage(table, s.stage(table) or "discovered", wave=wave)   # wave only; the stage stays
+            s.set_stage(table, s.stage(table), wave=wave)   # wave only; the stage stays
             return f"{table}: unchanged since last registration; wave set to {wave}."
         return f"{table}: unchanged since last registration."
     if src.resolve() != target.resolve() or old_hash is not None:
