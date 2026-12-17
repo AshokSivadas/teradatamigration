@@ -6,6 +6,8 @@
   "removed_tables": [],
   "level_changes": {},
   "flag_changes": {},
-  "changed_records": [],
+  "changed_records": [
+    "DM_LOYALTY.POINTS_LEDGER"
+  ],
   "new_records": []
 }

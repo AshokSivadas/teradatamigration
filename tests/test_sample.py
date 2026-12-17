@@ -10,7 +10,13 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from mig.scan import scan  # noqa: E402
+from mig.scanner.estate import run  # noqa: E402
+
+
+def scan(root, repo_name):
+    """Every produced table's record, scanning one folder as one repository."""
+    r = run({"repos": {repo_name: {"path": str(Path(root).resolve())}}}, Path("."), Path("."), Path("."), write=False)
+    return [r["records"][t] for t in sorted(r["records"])]
 
 TABLE = "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR"
 

@@ -36,7 +36,7 @@ TYPES = {"VARCHAR": StringType(), "CHAR": StringType(), "DATE": DateType(),
 
 def ddl_schemas() -> dict[str, StructType]:
     sys.path.insert(0, str(ROOT))
-    from mig.scan import parse_ddl
+    from mig.scanner.ddl import parse_ddl
     tables = parse_ddl([ROOT / "sample/teradata/ddl/booking_tables.sql"])
     return {t: StructType([StructField(c, TYPES[v["type"].split("(")[0].upper()]) for c, v in cols.items()])
             for t, cols in tables.items()}
@@ -66,7 +66,7 @@ def seed_rows() -> dict[str, list[tuple]]:
 
 
 def load_job():
-    path = ROOT / "output/pyspark/DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR/job_booking_item_member_attr.py"
+    path = ROOT / "sample/pyspark_example/job_booking_item_member_attr.py"
     spec = importlib.util.spec_from_file_location("job", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

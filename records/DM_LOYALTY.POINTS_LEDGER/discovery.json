@@ -53,8 +53,10 @@
     ]
   },
   "reads": [
+    "table:ADS_DOMAIN.MEMBER",
     "table:ADS_DOMAIN.MEMBER_TIER_HIST",
-    "table:DM_ORDER.BOOKING_ITEM"
+    "table:DM_ORDER.BOOKING_ITEM",
+    "table:LANDING.POINTS_TXN_RAW"
   ],
   "writes": [
     "table:DM_LOYALTY.POINTS_LEDGER"
@@ -92,6 +94,41 @@
     }
   },
   "source_columns": {
+    "ADS_DOMAIN.MEMBER": {
+      "MEMBER_ID": {
+        "type": "VARCHAR(40)",
+        "casespecific": false
+      },
+      "FULL_NAME": {
+        "type": "VARCHAR(121)",
+        "casespecific": false
+      },
+      "EMAIL": {
+        "type": "VARCHAR(120)",
+        "casespecific": false
+      },
+      "COUNTRY_CODE": {
+        "type": "CHAR(2)",
+        "casespecific": false
+      },
+      "JOIN_DATE": {
+        "type": "DATE"
+      },
+      "IS_ACTIVE": {
+        "type": "CHAR(1)",
+        "casespecific": false
+      },
+      "VALID_FROM": {
+        "type": "DATE"
+      },
+      "VALID_TO": {
+        "type": "DATE"
+      },
+      "IS_CURRENT": {
+        "type": "CHAR(1)",
+        "casespecific": false
+      }
+    },
     "ADS_DOMAIN.MEMBER_TIER_HIST": {
       "MEMBER_ID": {
         "type": "VARCHAR(40)",
@@ -142,6 +179,36 @@
       "BOOKED_TS": {
         "type": "TIMESTAMP(0)"
       }
+    },
+    "LANDING.POINTS_TXN_RAW": {
+      "TXN_ID": {
+        "type": "VARCHAR(30)",
+        "casespecific": false
+      },
+      "MEMBER_ID": {
+        "type": "VARCHAR(40)",
+        "casespecific": false
+      },
+      "TXN_TYPE": {
+        "type": "VARCHAR(10)",
+        "casespecific": false
+      },
+      "POINTS": {
+        "type": "INT"
+      },
+      "TXN_TS": {
+        "type": "TIMESTAMP(0)"
+      },
+      "PARTNER_CODE": {
+        "type": "VARCHAR(10)",
+        "casespecific": false
+      },
+      "BATCH_ID": {
+        "type": "INT"
+      },
+      "LOAD_TS": {
+        "type": "TIMESTAMP(0)"
+      }
     }
   },
   "pii": [
@@ -156,6 +223,14 @@
     "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER"
   ],
   "upstream": [
+    {
+      "node": "table:ADS_DOMAIN.MEMBER",
+      "level": 2,
+      "producers": [
+        "proc:ADS_DOMAIN.SP_LOAD_MEMBER"
+      ],
+      "flags": []
+    },
     {
       "node": "table:ADS_DOMAIN.MEMBER_TIER_HIST",
       "level": 2,
@@ -191,10 +266,26 @@
       "flags": []
     },
     {
+      "node": "table:LANDING.MEMBER_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_MEMBER"
+      ],
+      "flags": []
+    },
+    {
       "node": "table:LANDING.MEMBER_TIER_RAW",
       "level": 1,
       "producers": [
         "infa:LANDING.m_LND_MEMBER_TIER"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:LANDING.POINTS_TXN_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_POINTS_TXN"
       ],
       "flags": []
     },
@@ -207,7 +298,23 @@
       ]
     },
     {
+      "node": "external:oracle:LOYALTY.MEMBER",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "external_source"
+      ]
+    },
+    {
       "node": "external:oracle:LOYALTY.MEMBER_TIER",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "external_source"
+      ]
+    },
+    {
+      "node": "external:oracle:LOYALTY.POINTS_TXN",
       "level": 0,
       "producers": [],
       "flags": [
@@ -486,5 +593,5 @@
       }
     ]
   },
-  "input_hash": "sha256:cb2419d73e1307ab37e64ee623284478f4ac3398f5154945ca788be94f26b9c6"
+  "input_hash": "sha256:6686782efc5d7b3ae1ca97973c69193617a77326d52f4085704535e9b3fecaea"
 }

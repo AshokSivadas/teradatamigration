@@ -31,7 +31,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from mig.scan import split_statements  # noqa: E402
+from mig.scanner.sql import split_statements  # noqa: E402
 
 DATABASES = ["DM_ORDER", "ADS_DOMAIN", "DM_DOMAIN"]
 TABLES = [("DM_ORDER", "BOOKING_ITEM"), ("ADS_DOMAIN", "MEMBER_TIER_HIST"),

@@ -4,8 +4,10 @@ A coordinator (`mig`), three Claude Code agents and a shared rules skill that mo
 scripts and stored procedures to PySpark, one table at a time, with evidence-backed decisions,
 owner approvals and reconciliation before anything is switched off.
 
-A worked sample is included: `DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR`, taken from discovery to its
-first clean reconciliation run. See [sample/RUN_LOG.md](sample/RUN_LOG.md).
+The sample estate is a separate repository (`teradata-informatica-repo`, copied in `sample/teradata/`
+for the tests). `records/DM_LOYALTY.POINTS_LEDGER/` is a real analysis made by the designer agent and
+recorded through the gate. `sample/pyspark_example/` is a hand-checked PySpark job for
+`DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR`, used to test reconciliation against expected Teradata output.
 
 ## Repository layout
 
@@ -26,7 +28,6 @@ mig/                     coordinator and tools
     informatica.py       PowerCenter workflow exports (XML)
     orchestration.py     Azkaban jobs and shell scripts
     ddl.py, sql.py       DDL columns, statement splitting and parsing
-  scan.py                single-folder scan (kept for scripts and tests)
   state.py               decisions (insert-only), status, owners
   evidence.py            checks every citation exists at its commit
   reconcile.py           compares old and new outputs (PySpark)
@@ -47,11 +48,11 @@ schemas/                 discovery and analysis record formats
 overrides/overrides.yaml the one file of human corrections to discovery, read by /scan
 estate/                  scan outputs: inventory.csv, tables.csv, mapping.csv, column_lineage.csv, graph.json, scan_diff.json
 sample/teradata/         copy of teradata-informatica-repo, used by the tests
-sample/run_sample.py     runs the sample parallel run offline
-sample/RUN_LOG.md        the recorded sample run
+sample/pyspark_example/  example PySpark job and tests (older job layout), used by the reconcile tests
+sample/run_sample.py     runs the example job offline against the seed data
 scripts/run_on_teradata_trial.py   runs the sample against a live Teradata system
 records/<table>/         scan, discovery and analysis records (with history)
-output/pyspark/<table>/  generated job, tests, notes, review, reconciliation runs
+output/pyspark/<table>/  converter's jobs, tests, coverage and notes; review; reconciliation runs
 tests/                   coordinator, reconciliation and sample tests
 ```
 
@@ -62,7 +63,7 @@ python -m venv .venv
 source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 git clone https://github.com/AshokSivadas/teradata-informatica-repo ../teradata-informatica-repo
-python -m pytest -q tests output     # 98 tests; Spark tests need Java
+python -m pytest -q                  # 98 tests; Spark tests need Java
 ```
 
 ## Migrate one table
@@ -240,9 +241,12 @@ graph too, so levels, lineage and downstream records follow them.
 ```bash
 export TD_HOST=... TD_USER=... TD_PASSWORD=...   # never commit these
 python scripts/run_on_teradata_trial.py --setup --run-date 2026-12-15
-python sample/run_sample.py
-python -m mig reconcile DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR --old sample/out/old --new sample/out/new --keys BOOKING_ITEM_ID
+python sample/run_sample.py          # example job on the seed data -> sample/out/old and sample/out/new
 ```
+
+`tests/test_sample.py` checks the example job against `sample/expected_teradata_output.csv` and that
+reconciliation catches a case-sensitive join. `mig reconcile` itself runs only for a table that has
+been through review in the workflow.
 
 ## Corrections
 

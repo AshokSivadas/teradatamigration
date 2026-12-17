@@ -22,6 +22,7 @@ Approvals and decision overrides are human-only.
 | `output/pyspark/<TABLE>/` | Jobs, tests, `coverage.json`, notes | converter agent; `review.json` by the reviewer; `conversion_record.json` by `mig record-conversion` |
 | `state.db` | Stages, decisions, scans | `mig` commands only (not in Git) |
 | `sample/teradata/` | Copy of the source estate, for tests | nobody |
+| `sample/pyspark_example/` | Hand-checked example job, used by the reconcile tests | engineers |
 
 The source estate itself is in a separate repository (`teradata-informatica-repo`), cloned next to this
 one. Citations use `<repo>@<commit>:<path>:<start>-<end>`.
@@ -44,4 +45,4 @@ owner approves (human, own terminal) → `/convert` → `/review` → reconcile 
 - Never weaken a test or a gate to make something pass; report the problem.
 - When a `mig` command prints an `ACTION NEEDED` block (a person must decide or check) or a `NEXT STEP`
   block, end your answer with it word for word. Never take the action a person must take.
-- Run `python -m pytest -q tests output` before committing.
+- Run `python -m pytest -q` before committing (tests, output, sample/pyspark_example).

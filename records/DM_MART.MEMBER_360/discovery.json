@@ -1,0 +1,529 @@
+{
+  "object_id": "table:DM_MART.MEMBER_360",
+  "source_refs": {
+    "teradata-informatica-repo": "HEAD@10c3516"
+  },
+  "producer": {
+    "id": "proc:DM_MART.SP_BUILD_MEMBER_360",
+    "type": "stored_procedure",
+    "file": "procedures/DM_MART.SP_BUILD_MEMBER_360.sql",
+    "repo": "teradata-informatica-repo",
+    "name": "DM_MART.SP_BUILD_MEMBER_360",
+    "lines": 57,
+    "chain": [
+      "teradata-informatica-repo:azkaban/sp_build_member_360.job",
+      "teradata-informatica-repo:bteq/call_sp_build_member_360.bteq",
+      "teradata-informatica-repo:procedures/DM_MART.SP_BUILD_MEMBER_360.sql"
+    ]
+  },
+  "other_producers": [],
+  "statements": [
+    {
+      "kind": "sql",
+      "start": 16,
+      "end": 16,
+      "type": "DELETE",
+      "target": "DM_MART.MEMBER_360",
+      "sources": []
+    },
+    {
+      "kind": "sql",
+      "start": 18,
+      "end": 48,
+      "type": "INSERT",
+      "target": "DM_MART.MEMBER_360",
+      "sources": [
+        "ADS_DOMAIN.MEMBER",
+        "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR",
+        "DM_LOYALTY.POINTS_BALANCE"
+      ]
+    },
+    {
+      "kind": "sql",
+      "start": 52,
+      "end": 56,
+      "type": "INSERT_VALUES",
+      "target": "ETL_CTRL.JOB_RUN_LOG",
+      "sources": []
+    }
+  ],
+  "transformations": [],
+  "schedule": {
+    "job": "sp_build_member_360",
+    "waits": [
+      "booking_item_member_attr",
+      "sp_load_points_ledger",
+      "sp_accrue_flight_points"
+    ]
+  },
+  "reads": [
+    "table:ADS_DOMAIN.MEMBER",
+    "table:DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR",
+    "table:DM_LOYALTY.POINTS_BALANCE"
+  ],
+  "writes": [
+    "table:DM_MART.MEMBER_360"
+  ],
+  "runtime_edges": [],
+  "columns": {
+    "MEMBER_ID": {
+      "type": "VARCHAR(40)",
+      "casespecific": false
+    },
+    "FULL_NAME": {
+      "type": "VARCHAR(121)",
+      "casespecific": false
+    },
+    "COUNTRY_CODE": {
+      "type": "CHAR(2)",
+      "casespecific": false
+    },
+    "TENURE_YEARS": {
+      "type": "INT"
+    },
+    "CURRENT_TIER": {
+      "type": "CHAR(10)",
+      "casespecific": false
+    },
+    "TRIPS_12M": {
+      "type": "INT"
+    },
+    "REVENUE_12M": {
+      "type": "DECIMAL(14, 2)"
+    },
+    "POINTS_BALANCE": {
+      "type": "INT"
+    },
+    "LAST_FLIGHT_DATE": {
+      "type": "DATE"
+    },
+    "SNAPSHOT_DATE": {
+      "type": "DATE"
+    }
+  },
+  "source_columns": {
+    "ADS_DOMAIN.MEMBER": {
+      "MEMBER_ID": {
+        "type": "VARCHAR(40)",
+        "casespecific": false
+      },
+      "FULL_NAME": {
+        "type": "VARCHAR(121)",
+        "casespecific": false
+      },
+      "EMAIL": {
+        "type": "VARCHAR(120)",
+        "casespecific": false
+      },
+      "COUNTRY_CODE": {
+        "type": "CHAR(2)",
+        "casespecific": false
+      },
+      "JOIN_DATE": {
+        "type": "DATE"
+      },
+      "IS_ACTIVE": {
+        "type": "CHAR(1)",
+        "casespecific": false
+      },
+      "VALID_FROM": {
+        "type": "DATE"
+      },
+      "VALID_TO": {
+        "type": "DATE"
+      },
+      "IS_CURRENT": {
+        "type": "CHAR(1)",
+        "casespecific": false
+      }
+    },
+    "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR": {
+      "BOOKING_ITEM_ID": {
+        "type": "VARCHAR(20)",
+        "casespecific": false
+      },
+      "PNR": {
+        "type": "CHAR(6)",
+        "casespecific": false
+      },
+      "MEMBER_ID": {
+        "type": "VARCHAR(40)",
+        "casespecific": false
+      },
+      "FLIGHT_DATE": {
+        "type": "DATE"
+      },
+      "ROUTE": {
+        "type": "VARCHAR(7)",
+        "casespecific": false
+      },
+      "CABIN": {
+        "type": "CHAR(1)",
+        "casespecific": false
+      },
+      "FARE_AMOUNT": {
+        "type": "DECIMAL(12, 2)"
+      },
+      "TIER_CODE": {
+        "type": "CHAR(10)",
+        "casespecific": false
+      },
+      "LOAD_DT": {
+        "type": "DATE"
+      }
+    },
+    "DM_LOYALTY.POINTS_BALANCE": {
+      "MEMBER_ID": {
+        "type": "VARCHAR(40)",
+        "casespecific": false
+      },
+      "POINTS_BALANCE": {
+        "type": "INT"
+      },
+      "POINTS_EARNED_12M": {
+        "type": "INT"
+      },
+      "LAST_TXN_DATE": {
+        "type": "DATE"
+      },
+      "UPDATED_TS": {
+        "type": "TIMESTAMP(0)"
+      }
+    }
+  },
+  "pii": [
+    "FULL_NAME",
+    "MEMBER_ID"
+  ],
+  "level": 5,
+  "flags": [],
+  "consumers": [
+    "script:teradata-informatica-repo:bteq/member_segment.bteq",
+    "view:DM_MART.V_MEMBER_360_ACTIVE"
+  ],
+  "upstream": [
+    {
+      "node": "table:DM_LOYALTY.POINTS_BALANCE",
+      "level": 4,
+      "producers": [
+        "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR",
+      "level": 3,
+      "producers": [
+        "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:DM_LOYALTY.POINTS_LEDGER",
+      "level": 3,
+      "producers": [
+        "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+        "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER"
+      ],
+      "flags": [
+        "multiple_producers",
+        "incremental"
+      ]
+    },
+    {
+      "node": "table:ADS_DOMAIN.MEMBER",
+      "level": 2,
+      "producers": [
+        "proc:ADS_DOMAIN.SP_LOAD_MEMBER"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:ADS_DOMAIN.MEMBER_TIER_HIST",
+      "level": 2,
+      "producers": [
+        "proc:ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:DM_ORDER.BOOKING_ITEM",
+      "level": 2,
+      "producers": [
+        "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM"
+      ],
+      "flags": [
+        "dynamic_sql_in_producer"
+      ]
+    },
+    {
+      "node": "table:LANDING.BOOKING_CANCEL_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_BOOKING_ITEM"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:LANDING.BOOKING_ITEM_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_BOOKING_ITEM"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:LANDING.MEMBER_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_MEMBER"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:LANDING.MEMBER_TIER_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_MEMBER_TIER"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:LANDING.POINTS_TXN_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_POINTS_TXN"
+      ],
+      "flags": []
+    },
+    {
+      "node": "external:file:BOOKING_EXTRACT",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "external_source"
+      ]
+    },
+    {
+      "node": "external:oracle:LOYALTY.MEMBER",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "external_source"
+      ]
+    },
+    {
+      "node": "external:oracle:LOYALTY.MEMBER_TIER",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "external_source"
+      ]
+    },
+    {
+      "node": "external:oracle:LOYALTY.POINTS_TXN",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "external_source"
+      ]
+    },
+    {
+      "node": "table:REF.FX_RATE",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "no_producer_found"
+      ]
+    }
+  ],
+  "mapping": {
+    "table_context": [
+      "DELETE at lines 16-16",
+      "LEFT JOIN TRAVEL ON tr.MEMBER_ID = m.MEMBER_ID",
+      "LEFT JOIN DM_LOYALTY.POINTS_BALANCE ON pb.MEMBER_ID = m.MEMBER_ID",
+      "WHERE m.IS_CURRENT = 'Y'"
+    ],
+    "columns": [
+      {
+        "target_column": "MEMBER_ID",
+        "sources": [
+          "ADS_DOMAIN.MEMBER.MEMBER_ID"
+        ],
+        "rule": "m.MEMBER_ID",
+        "kind": "direct",
+        "steps": [],
+        "context": [],
+        "start": 18,
+        "end": 48,
+        "target_table": "DM_MART.MEMBER_360",
+        "producer": "proc:DM_MART.SP_BUILD_MEMBER_360",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_MART.SP_BUILD_MEMBER_360.sql"
+      },
+      {
+        "target_column": "FULL_NAME",
+        "sources": [
+          "ADS_DOMAIN.MEMBER.FULL_NAME"
+        ],
+        "rule": "m.FULL_NAME",
+        "kind": "direct",
+        "steps": [],
+        "context": [],
+        "start": 18,
+        "end": 48,
+        "target_table": "DM_MART.MEMBER_360",
+        "producer": "proc:DM_MART.SP_BUILD_MEMBER_360",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_MART.SP_BUILD_MEMBER_360.sql"
+      },
+      {
+        "target_column": "COUNTRY_CODE",
+        "sources": [
+          "ADS_DOMAIN.MEMBER.COUNTRY_CODE"
+        ],
+        "rule": "m.COUNTRY_CODE",
+        "kind": "direct",
+        "steps": [],
+        "context": [],
+        "start": 18,
+        "end": 48,
+        "target_table": "DM_MART.MEMBER_360",
+        "producer": "proc:DM_MART.SP_BUILD_MEMBER_360",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_MART.SP_BUILD_MEMBER_360.sql"
+      },
+      {
+        "target_column": "TENURE_YEARS",
+        "sources": [
+          "ADS_DOMAIN.MEMBER.JOIN_DATE"
+        ],
+        "rule": "(P_RUN_DATE - m.JOIN_DATE) / 365",
+        "kind": "derived",
+        "steps": [],
+        "context": [],
+        "start": 18,
+        "end": 48,
+        "target_table": "DM_MART.MEMBER_360",
+        "producer": "proc:DM_MART.SP_BUILD_MEMBER_360",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_MART.SP_BUILD_MEMBER_360.sql"
+      },
+      {
+        "target_column": "CURRENT_TIER",
+        "sources": [
+          "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR.TIER_CODE"
+        ],
+        "rule": "COALESCE(tr.CURRENT_TIER, 'BLUE')",
+        "kind": "derived",
+        "steps": [
+          "TR.CURRENT_TIER = MAX(a.TIER_CODE)"
+        ],
+        "context": [
+          "TR: WHERE a.FLIGHT_DATE > P_RUN_DATE - 365 AND NOT a.MEMBER_ID IS NULL",
+          "TR: GROUP BY a.MEMBER_ID"
+        ],
+        "start": 18,
+        "end": 48,
+        "target_table": "DM_MART.MEMBER_360",
+        "producer": "proc:DM_MART.SP_BUILD_MEMBER_360",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_MART.SP_BUILD_MEMBER_360.sql"
+      },
+      {
+        "target_column": "TRIPS_12M",
+        "sources": [
+          "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR.PNR"
+        ],
+        "rule": "COALESCE(tr.TRIPS_12M, 0)",
+        "kind": "derived",
+        "steps": [
+          "TR.TRIPS_12M = COUNT(DISTINCT a.PNR)"
+        ],
+        "context": [
+          "TR: WHERE a.FLIGHT_DATE > P_RUN_DATE - 365 AND NOT a.MEMBER_ID IS NULL",
+          "TR: GROUP BY a.MEMBER_ID"
+        ],
+        "start": 18,
+        "end": 48,
+        "target_table": "DM_MART.MEMBER_360",
+        "producer": "proc:DM_MART.SP_BUILD_MEMBER_360",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_MART.SP_BUILD_MEMBER_360.sql"
+      },
+      {
+        "target_column": "REVENUE_12M",
+        "sources": [
+          "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR.FARE_AMOUNT"
+        ],
+        "rule": "COALESCE(tr.REVENUE_12M, 0)",
+        "kind": "derived",
+        "steps": [
+          "TR.REVENUE_12M = SUM(a.FARE_AMOUNT)"
+        ],
+        "context": [
+          "TR: WHERE a.FLIGHT_DATE > P_RUN_DATE - 365 AND NOT a.MEMBER_ID IS NULL",
+          "TR: GROUP BY a.MEMBER_ID"
+        ],
+        "start": 18,
+        "end": 48,
+        "target_table": "DM_MART.MEMBER_360",
+        "producer": "proc:DM_MART.SP_BUILD_MEMBER_360",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_MART.SP_BUILD_MEMBER_360.sql"
+      },
+      {
+        "target_column": "POINTS_BALANCE",
+        "sources": [
+          "DM_LOYALTY.POINTS_BALANCE.POINTS_BALANCE"
+        ],
+        "rule": "COALESCE(pb.POINTS_BALANCE, 0)",
+        "kind": "derived",
+        "steps": [],
+        "context": [],
+        "start": 18,
+        "end": 48,
+        "target_table": "DM_MART.MEMBER_360",
+        "producer": "proc:DM_MART.SP_BUILD_MEMBER_360",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_MART.SP_BUILD_MEMBER_360.sql"
+      },
+      {
+        "target_column": "LAST_FLIGHT_DATE",
+        "sources": [
+          "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR.FLIGHT_DATE"
+        ],
+        "rule": "tr.LAST_FLIGHT_DATE",
+        "kind": "derived",
+        "steps": [
+          "TR.LAST_FLIGHT_DATE = MAX(a.FLIGHT_DATE)"
+        ],
+        "context": [
+          "TR: WHERE a.FLIGHT_DATE > P_RUN_DATE - 365 AND NOT a.MEMBER_ID IS NULL",
+          "TR: GROUP BY a.MEMBER_ID"
+        ],
+        "start": 18,
+        "end": 48,
+        "target_table": "DM_MART.MEMBER_360",
+        "producer": "proc:DM_MART.SP_BUILD_MEMBER_360",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_MART.SP_BUILD_MEMBER_360.sql"
+      },
+      {
+        "target_column": "SNAPSHOT_DATE",
+        "sources": [],
+        "rule": "P_RUN_DATE",
+        "kind": "system",
+        "steps": [],
+        "context": [],
+        "start": 18,
+        "end": 48,
+        "target_table": "DM_MART.MEMBER_360",
+        "producer": "proc:DM_MART.SP_BUILD_MEMBER_360",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_MART.SP_BUILD_MEMBER_360.sql"
+      }
+    ]
+  },
+  "input_hash": "sha256:e79e06b4c349d345fb9c4c732f5455d738fe0432ea43ebe94a7e4585fc6fced0"
+}

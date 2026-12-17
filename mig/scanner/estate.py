@@ -496,11 +496,16 @@ def make_record(t: str, info: dict, tables: dict, objects: dict, edges: list[dic
     prods = sorted(info["producers"], key=lambda p: (prio.index(objects[p]["kind"]) if objects[p]["kind"] in prio else 9, p))
     main = objects[prods[0]]
     chain, job = _chain(objects, edges, main["id"])
-    target_sts = [s for s in main.get("statements", []) if s.get("target") and _t(s["target"]) == t]
-    if target_sts:
-        reads = sorted({_t(x) for s in target_sts for x in s.get("resolved_sources", s.get("sources", []))} - {t})
-    else:
-        reads = sorted({_t(x) for x in main.get("reads", [])} - {t})
+    # what the table is built from: every producer's statements that write it (not only the main one)
+    read_set: set[str] = set()
+    for pid in prods:
+        obj = objects[pid]
+        sts = [s for s in obj.get("statements", []) if s.get("target") and _t(s["target"]) == t]
+        if sts:
+            read_set |= {_t(x) for s in sts for x in s.get("resolved_sources", s.get("sources", []))}
+        else:
+            read_set |= {_t(x) for x in obj.get("reads", [])}
+    reads = sorted(read_set - {t})
     o = (table_overrides or {}).get(name) or {}
     reads = sorted((set(reads) | {_t(r) for r in o.get("add_reads", []) or []})
                    - {_t(r) for r in o.get("remove_reads", []) or []})

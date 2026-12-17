@@ -54,6 +54,10 @@ def test_records_carry_chain_reads_and_upstream(tmp_path):
         "bteq/call_sp_load_booking_item.bteq", "procedures/DM_ORDER.SP_LOAD_BOOKING_ITEM.sql"]
     # volatile tables are resolved to the real sources they were built from
     assert bk["reads"] == ["table:LANDING.BOOKING_CANCEL_RAW", "table:LANDING.BOOKING_ITEM_RAW", "table:REF.FX_RATE"]
+    # a table with two producers reads what both read (it was only the main producer's reads)
+    assert recs["DM_LOYALTY.POINTS_LEDGER"]["reads"] == [
+        "table:ADS_DOMAIN.MEMBER", "table:ADS_DOMAIN.MEMBER_TIER_HIST", "table:DM_ORDER.BOOKING_ITEM",
+        "table:LANDING.POINTS_TXN_RAW"]
     merge = next(s for s in bk["statements"] if s["type"] == "MERGE")
     assert (merge["start"], merge["end"]) == (191, 207)
     lnd = recs["LANDING.BOOKING_ITEM_RAW"]
