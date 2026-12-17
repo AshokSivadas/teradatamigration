@@ -1,0 +1,103 @@
+"""mig pending: what is waiting on a person, and on whom.
+
+Worked out from state.db (each table's stage and its latest decision), nothing else, so it is always
+current. Owners see decisions (approve, reject, cutover); engineers see the next step of each table.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+ENGINEERS = "engineers"
+
+
+def _last_reconcile(output_dir: Path, table: str) -> dict | None:
+    f = output_dir / table / "reconciliation.json"
+    if not f.exists():
+        return None
+    runs = json.loads(f.read_text(encoding="utf-8"))
+    return runs[-1] if runs else None
+
+
+def compute(s, records_dir: Path, output_dir: Path, clean_runs_required: int = 10) -> list[dict]:
+    items = []
+    for row in s.all_status():
+        t, stage, assignee = row["object_id"], row["stage"], row["assignee"]
+        owner = s.owner_of(t) or "no owner mapped"
+        history = list(s.history(t))
+        last = history[-1] if history else None
+        was_approved = any(d["status"] == "approved" for d in history)
+        eng = assignee or ENGINEERS
+
+        def add(who, kind, action, command, why=""):
+            items.append({"table": t, "stage": stage, "wave": row["wave"], "who": who, "kind": kind,
+                          "action": action, "command": command, "why": why, "since": row["updated_at"]})
+
+        if stage == "discovered":
+            if was_approved:
+                add(eng, "re-approval", "analyse again: the record changed after it was approved",
+                    f"/analyse {t}", "the owner must approve the new analysis")
+            else:
+                add(eng, "task", "analyse", f"/analyse {t}")
+        elif stage == "analysed":
+            if last and last["status"] == "rejected":
+                add(eng, "task", "rework the analysis",
+                    f'python -m mig analyse {t} --note "<what to change>", then /analyse {t}',
+                    f"rejected by {last['actor']}: {last['reason'] or 'no reason given'}")
+            else:
+                why = []
+                a_file = records_dir / t / "analysis.json"
+                if a_file.exists():
+                    a = json.loads(a_file.read_text(encoding="utf-8"))
+                    why.append(f"{a.get('disposition')}, confidence {a.get('confidence')}, {len(a.get('gaps', []))} gaps")
+                    if a.get("needs_human"):
+                        why.append("needs human review")
+                if was_approved:
+                    why.append("re-approval: an earlier version was approved")
+                add(owner, "approval", "approve or reject the analysis",
+                    f"python -m mig approve {t} --as {owner}   (or reject --reason \"...\")", "; ".join(why))
+        elif stage == "approved":
+            add(eng, "task", "convert", f"/convert {t}")
+        elif stage == "converted":
+            add(eng, "task", "review the conversion", f"/review {t}, then python -m mig record-review {t} --as <you>")
+        elif stage in ("reviewed", "in_parallel_run"):
+            run = _last_reconcile(output_dir, t)
+            if run and not run.get("clean"):
+                add(eng, "task", "investigate reconciliation differences",
+                    f"see output/pyspark/{t}/reconciliation.json", "the last run did not match Teradata")
+            else:
+                add(eng, "task", "next parallel-run reconciliation",
+                    f"python -m mig reconcile {t} --old <teradata export> --new <shadow output> --keys <KEY>",
+                    f"{clean_runs_required} clean runs in a row are needed")
+        elif stage == "reconciled":
+            add(owner, "approval", "decide the cutover", "(cutover command not built yet)",
+                f"{clean_runs_required} clean runs in a row reached")
+    return items
+
+
+def for_person(items: list[dict], person: str | None, owners: set[str]) -> list[dict]:
+    """Owners see only what is waiting on them. 'engineers' sees the unassigned team tasks.
+    Anyone else (an engineer) sees what is assigned to them plus the unassigned team tasks."""
+    if not person:
+        return items
+    if person in owners:
+        return [i for i in items if i["who"] == person]
+    if person == ENGINEERS:
+        return [i for i in items if i["who"] == ENGINEERS]
+    return [i for i in items if i["who"] in (person, ENGINEERS)]
+
+
+def footer(items: list[dict]) -> str:
+    approvals = [i for i in items if i["kind"] in ("approval", "re-approval")]
+    tasks = [i for i in items if i["kind"] == "task"]
+    if not items:
+        return "Waiting on people: nothing."
+    by_owner: dict[str, int] = {}
+    for i in approvals:
+        by_owner[i["who"]] = by_owner.get(i["who"], 0) + 1
+    parts = []
+    if approvals:
+        parts.append(f"{len(approvals)} approval(s) (" + ", ".join(f"{k} {v}" for k, v in sorted(by_owner.items())) + ")")
+    if tasks:
+        parts.append(f"{len(tasks)} engineer task(s)")
+    return "Waiting on people: " + "; ".join(parts) + ". Details: python -m mig pending"

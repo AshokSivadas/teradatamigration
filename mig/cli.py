@@ -12,6 +12,7 @@ Usage (from the repository root):
   python -m mig register <TABLE> [<TABLE> ...] [--wave 1]   # in Claude Code: /register
   python -m mig correct <TABLE> <action> [values] --reason "..." [--apply]   # in Claude Code: /override
   python -m mig plan                                       # propose waves -> estate/wave_plan.csv
+  python -m mig pending [--as <person>]                    # what is waiting on people  (/pending)
   python -m mig analyse <TABLE> [--note "..."]        # prepares the task; run /analyse in Claude Code
   python -m mig record-analysis <TABLE>                # validates and records the agent's analysis.json
   python -m mig approve <TABLE> --as <user> [--reason "..."]
@@ -462,6 +463,40 @@ def cmd_reconcile(args) -> None:
         print(json.dumps(result, indent=2))
 
 
+def _pending_items():
+    from . import pending
+    return pending.compute(state(), _records(), _output(), int(load_config().get("clean_runs_required", 10)))
+
+
+def cmd_pending(args) -> None:
+    from . import pending
+    owners = set((load_config().get("owners") or {}).values())
+    items = pending.for_person(_pending_items(), args.user, owners)
+    if not items:
+        print("Nothing is waiting" + (f" on {args.user}." if args.user else " on anyone."))
+        return
+    by_who: dict[str, list[dict]] = {}
+    for i in items:
+        by_who.setdefault(i["who"], []).append(i)
+    order = sorted(by_who, key=lambda w: (w == pending.ENGINEERS, w))   # people's decisions first
+    for who in order:
+        rows = by_who[who]
+        label = "engineers (anyone on the team)" if who == pending.ENGINEERS else who
+        print(f"{label}: {len(rows)}")
+        for i in sorted(rows, key=lambda i: (i["kind"] != "approval", i["kind"] != "re-approval",
+                                             i["wave"] or 99, i["table"])):
+            tag = {"approval": "APPROVE", "re-approval": "RE-APPROVE", "task": "do"}[i["kind"]]
+            print(f"  [{tag}] {i['table']} (wave {i['wave'] or '-'}, {i['stage']} since {i['since'][:16].replace('T', ' ')} UTC): {i['action']}")
+            if i["why"]:
+                print(f"         {i['why']}")
+            print(f"         {i['command']}")
+
+
+def _footer() -> None:
+    from . import pending
+    print(pending.footer(_pending_items()))
+
+
 def cmd_status(args) -> None:
     s = state()
     rows = s.all_status(args.wave)
@@ -487,6 +522,10 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("init").set_defaults(func=cmd_init)
 
     sub.add_parser("plan", help="propose migration waves (estate/wave_plan.csv)").set_defaults(func=cmd_plan)
+
+    sp = sub.add_parser("pending", help="what is waiting on people, and on whom")
+    sp.add_argument("--as", dest="user", help="only what is waiting on this person (owner name or 'engineers')")
+    sp.set_defaults(func=cmd_pending)
 
     sp = sub.add_parser("correct", help="add a correction to overrides/overrides.yaml (preview unless --apply)")
     sp.add_argument("table", nargs="?"); sp.add_argument("action", nargs="?")
@@ -540,6 +579,10 @@ def main(argv: list[str] | None = None) -> None:
 
     args = p.parse_args(argv)
     args.func(args)
+    # every command that moves a table ends by saying what is now waiting on people
+    if args.cmd in ("scan", "register", "record-analysis", "approve", "reject", "override",
+                    "record-conversion", "record-review", "reconcile"):
+        _footer()
 
 
 if __name__ == "__main__":

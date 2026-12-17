@@ -210,3 +210,45 @@ def test_missing_flag_decision_refused(ws, capsys):
     write_analysis(ws, flag_decisions=[])
     assert refused(["record-analysis", TABLE])
     assert "flags without a decision: no_consumer" in capsys.readouterr().err
+
+
+# --------------------------------------------------------------------------- mig pending
+def _pending(capsys, *who):
+    capsys.readouterr()
+    main(["pending", *(["--as", who[0]] if who else [])])
+    return capsys.readouterr().out
+
+
+def test_pending_follows_the_table_through_its_decisions(ws, capsys):
+    assert "[do] " + TABLE in _pending(capsys) and f"/analyse {TABLE}" in _pending(capsys)
+    main(["analyse", TABLE]); write_analysis(ws)
+    capsys.readouterr()
+    main(["record-analysis", TABLE])
+    assert "Waiting on people: 1 approval(s) (loyalty.owner 1)" in capsys.readouterr().out   # the footer
+    out = _pending(capsys, "loyalty.owner")
+    assert f"[APPROVE] {TABLE}" in out and "needs human review" in out
+    assert "Nothing is waiting on sales.owner." in _pending(capsys, "sales.owner")
+
+    main(["reject", TABLE, "--as", "loyalty.owner", "--reason", "tier join must be explained"])
+    out = _pending(capsys)
+    assert "rework the analysis" in out and "tier join must be explained" in out
+
+    main(["analyse", TABLE, "--note", "explain the tier join"]); write_analysis(ws)
+    main(["record-analysis", TABLE])
+    main(["approve", TABLE, "--as", "loyalty.owner"])
+    out = _pending(capsys)
+    assert f"/convert {TABLE}" in out and "APPROVE" not in out
+    assert "Nothing is waiting on loyalty.owner." in _pending(capsys, "loyalty.owner")
+
+
+def test_pending_shows_re_approval_after_the_record_changes(ws, capsys):
+    main(["analyse", TABLE]); write_analysis(ws)
+    main(["record-analysis", TABLE]); main(["approve", TABLE, "--as", "loyalty.owner"])
+    rec = json.loads((ws["work"] / "records" / TABLE / "discovery.json").read_text())
+    rec["pii"] = rec["pii"] + ["PNR"]                           # the scan record changed after approval
+    (ws["work"] / "changed.json").write_text(json.dumps({k: v for k, v in rec.items() if k != "input_hash"}))
+    main(["register", "changed.json"])
+    out = _pending(capsys)
+    assert f"[RE-APPROVE] {TABLE}" in out
+    main(["analyse", TABLE]); write_analysis(ws); main(["record-analysis", TABLE])
+    assert "re-approval: an earlier version was approved" in _pending(capsys, "loyalty.owner")

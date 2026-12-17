@@ -15,6 +15,7 @@ mig/                     coordinator and tools
   correct.py             mig correct: checked, previewed changes to overrides/overrides.yaml
   analysis.py            the analyse task and the record-analysis checks
   plan.py                mig plan: proposed migration waves
+  pending.py             mig pending: what is waiting on people, and on whom
   scanner/               estate scan: every repo in config.yaml -> one lineage graph
     estate.py            inventory, graph, levels, flags, records, diff
     mapping.py           column mapping (source-to-target) for BTEQ and procedures
@@ -33,6 +34,7 @@ schemas/                 discovery and analysis record formats
 .claude/agents/          designer.md, converter.md, reviewer.md
 .claude/commands/        /convert, /review
 .claude/skills/analyse/SKILL.md               /analyse: task, designer agent, record-analysis
+.claude/skills/pending/SKILL.md               /pending: what is waiting on people
 .claude/skills/teradata-to-pyspark/SKILL.md   shared conversion rules
 .claude/skills/scan/SKILL.md                  /scan: run the estate scan and explain it
 .claude/skills/register/SKILL.md              /register: put scanned tables into the workflow
@@ -57,7 +59,7 @@ python -m venv .venv
 source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 git clone https://github.com/AshokSivadas/teradata-informatica-repo ../teradata-informatica-repo
-python -m pytest -q tests output     # 72 tests; Spark tests need Java
+python -m pytest -q tests output     # 74 tests; Spark tests need Java
 ```
 
 ## Migrate one table
@@ -78,7 +80,28 @@ python -m mig record-conversion <TABLE>
 python -m mig record-review <TABLE> --as <engineer>
 python -m mig reconcile <TABLE> --old <teradata export> --new <shadow output> --keys <KEY>
 python -m mig status
+python -m mig pending [--as <person>]         # what is waiting on people; in Claude Code: /pending
 ```
+
+### Who is waiting on what
+
+`python -m mig pending` (or `/pending`) lists, from `state.db`, everything waiting on a person:
+
+| Table is at | Waiting on | Action |
+| --- | --- | --- |
+| discovered | engineers | analyse (marked RE-APPROVE if it was approved before and its record changed) |
+| analysed, latest decision proposed | the domain's owner (`config.yaml` owners) | approve or reject |
+| analysed, latest decision rejected | engineers | rework the analysis with the owner's reason as a note |
+| approved | engineers | convert |
+| converted | engineers | review |
+| reviewed / in parallel run | engineers | next reconciliation run, or investigate differences |
+| reconciled | the owner | cutover decision |
+
+`--as <owner>` shows only that owner's decisions; `--as engineers` the team's tasks. Every command that
+moves a table (`scan`, `register`, `record-analysis`, `approve`, `reject`, `override`,
+`record-conversion`, `record-review`, `reconcile`) ends with one line, for example
+`Waiting on people: 1 approval(s) (loyalty.owner 1); 2 engineer task(s)`. Nothing is sent to anyone
+yet: people see it when they run a command or `/pending`.
 
 ## Scan
 

@@ -12,7 +12,7 @@ Approvals and decision overrides are human-only.
 
 | Path | What | Written by |
 |---|---|---|
-| `mig/` | Coordinator: `cli.py`, `scanner/`, `analysis.py`, `correct.py`, `plan.py`, `state.py`, `evidence.py`, `reconcile.py` | Engineers |
+| `mig/` | Coordinator: `cli.py`, `scanner/`, `analysis.py`, `correct.py`, `plan.py`, `pending.py`, `state.py`, `evidence.py`, `reconcile.py` | Engineers |
 | `config.yaml` | Source repos (local clones), domain owners | Engineers |
 | `overrides/overrides.yaml` | People's corrections to discovery | `mig correct` only |
 | `estate/` | Scan outputs for the whole estate | `mig scan` only |
@@ -30,6 +30,7 @@ one. Citations use `<repo>@<commit>:<path>:<start>-<end>`.
 
 `/scan` → `/override` (only if a fact is wrong) → `mig plan` → `/register` → `/analyse` →
 owner approves (human, own terminal) → `/convert` → `/review` → reconcile → cutover.
+`/pending` shows what is waiting on whom at any time.
 
 ## Rules
 

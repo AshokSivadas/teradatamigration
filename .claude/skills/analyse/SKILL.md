@@ -31,4 +31,5 @@ you never approve it.
    decision in one line; the gaps; whether it needs human review; and who the owner is.
 
 6. Next step for the person (not for you): the owner reviews `records/<TABLE>/analysis.json` and runs
-   `python -m mig approve <TABLE> --as <owner>` or `reject` in their own terminal.
+   `python -m mig approve <TABLE> --as <owner>` or `reject` in their own terminal. It now appears in
+   `/pending` for that owner.
