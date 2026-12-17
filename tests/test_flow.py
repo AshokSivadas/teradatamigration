@@ -268,3 +268,44 @@ def test_record_analysis_ends_with_who_must_act(ws, capsys):
     out = capsys.readouterr().out
     assert "ACTION NEEDED - APPROVAL: loyalty.owner must approve or reject this analysis." in out
     assert "HUMAN REVIEW" not in out
+
+
+def test_every_step_says_whether_a_person_must_act(ws, capsys):
+    from mig.state import State
+    def run(*argv):
+        capsys.readouterr()
+        main(list(argv))
+        return capsys.readouterr().out
+
+    out = run("register", f"records/{TABLE}/discovery.json")
+    assert "NEXT STEP (no human decision needed): analyse" in out
+
+    main(["analyse", TABLE]); write_analysis(ws); main(["record-analysis", TABLE])
+    out = run("reject", TABLE, "--as", "loyalty.owner", "--reason", "explain the tier join")
+    assert "ACTION NEEDED - REWORK: the engineers must rework the analysis" in out
+    assert "explain the tier join" in out
+
+    main(["analyse", TABLE]); write_analysis(ws); main(["record-analysis", TABLE])
+    out = run("approve", TABLE, "--as", "loyalty.owner")
+    assert "NEXT STEP (no human decision needed): convert" in out
+
+    job_dir = ws["work"] / "output" / "pyspark" / TABLE
+    job_dir.mkdir(parents=True, exist_ok=True)
+    (job_dir / "job_x.py").write_text("# job\n"); (job_dir / "test_x.py").write_text("# test\n")
+    out = run("record-conversion", TABLE)
+    assert "ACTION NEEDED - REVIEW: the engineers must review the conversion and sign it off" in out
+
+    (job_dir / "review.json").write_text(json.dumps({"mismatches": [], "observations": []}))
+    out = run("record-review", TABLE, "--as", "an.engineer")
+    assert "NEXT STEP (no human decision needed): next parallel-run reconciliation" in out
+
+    st = State(ws["work"] / "state.db")
+    st.set_stage(TABLE, "in_parallel_run")
+    (job_dir / "reconciliation.json").write_text(json.dumps([{"clean": False}]))
+    assert "[do] " + TABLE in _pending(capsys)
+    from mig.cli import _table_blocks
+    capsys.readouterr(); _table_blocks([TABLE])
+    assert "ACTION NEEDED - INVESTIGATE" in capsys.readouterr().out
+    st.set_stage(TABLE, "reconciled")
+    capsys.readouterr(); _table_blocks([TABLE])
+    assert "ACTION NEEDED - CUTOVER DECISION: loyalty.owner must decide the cutover" in capsys.readouterr().out

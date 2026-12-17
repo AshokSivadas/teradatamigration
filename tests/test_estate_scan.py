@@ -138,6 +138,7 @@ def test_cli_scan_resets_approved_table_when_its_record_changes(tmp_path, monkey
     main(["scan", "--as", "tester", "--table", "DM_ORDER.BOOKING_ITEM"])
     out = capsys.readouterr().out
     assert "RE-APPROVAL NEEDED: DM_ORDER.BOOKING_ITEM" in out
+    assert "ACTION NEEDED - RE-APPROVAL: 1 table(s) changed after analysis or approval." in out
     st = State(tmp_path / "state.db")
     assert st.stage("DM_ORDER.BOOKING_ITEM") == "discovered"
     assert len(st.scans()) == 3
@@ -228,7 +229,9 @@ def test_correct_previews_then_applies_with_author(tmp_path, monkeypatch, capsys
     out = capsys.readouterr().out
     assert "writes: manual:treasury_fx_feed -> table:REF.FX_RATE" in out and "Nothing written" in out
     assert not (tmp_path / "overrides/overrides.yaml").exists()
+    capsys.readouterr()
     main(args + ["--apply"])
+    assert "ACTION NEEDED - CODE OWNER REVIEW" in capsys.readouterr().out
     data = yaml.safe_load((tmp_path / "overrides/overrides.yaml").read_text())
     assert data["edges"] == [{"producer": "treasury_fx_feed", "writes": "REF.FX_RATE", "author": "ashok",
                               "reason": "loaded by the treasury feed"}]

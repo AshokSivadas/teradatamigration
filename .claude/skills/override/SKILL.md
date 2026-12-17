@@ -38,3 +38,9 @@ and never edit `overrides/overrides.yaml` directly (a hook blocks it).
 
 5. Tell them the change is not reviewed yet: commit `overrides/overrides.yaml` on a branch and open a
    pull request (code owners review it). Then `/register` the affected tables they are working on.
+
+## Closing block
+
+The `mig` command prints an `ACTION NEEDED` block (a person must decide or check) or a `NEXT STEP`
+block (no human decision). End your answer with that block, word for word, as the last thing the person
+reads. If it says ACTION NEEDED, also say so in your first line. Never take the action a person must take.

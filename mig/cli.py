@@ -199,8 +199,14 @@ def cmd_correct(args) -> None:
         print("Nothing written. Run the same command with --apply to record it.")
         return
     c.save(path, new)
-    print(f"Written to {path.relative_to(_root())}. Next: `python -m mig scan`, then commit on a branch and "
-          "open a pull request.")
+    bar = "=" * 78
+    print(f"Written to {path.relative_to(_root())}.")
+    print(bar)
+    print("ACTION NEEDED - CODE OWNER REVIEW: this correction is not reviewed yet.")
+    print(f"  Why: corrections change what every downstream table is built from; {who} wrote it,")
+    print("       a code owner of overrides/ (.github/CODEOWNERS) must review it")
+    print("  Then: python -m mig scan --as <you>; commit overrides/overrides.yaml on a branch; open a pull request")
+    print(bar)
 
 
 def cmd_scan(args) -> None:
@@ -251,6 +257,15 @@ def cmd_scan(args) -> None:
             print("No changes since the previous scan.")
     for t, old_stage in reset:
         print(f"RE-APPROVAL NEEDED: {t} was at '{old_stage}'; its record changed, so it is back at 'discovered'.")
+    gone_back = [(t, st) for t, st in reset if st != "discovered"]
+    if gone_back:
+        bar = "=" * 78
+        print(bar)
+        print(f"ACTION NEEDED - RE-APPROVAL: {len(gone_back)} table(s) changed after analysis or approval.")
+        print("  Why: the code or an override changed what the scan reads, so earlier decisions no longer apply")
+        for t, st in gone_back:
+            print(f"  {t} (was {st}): /analyse {t}, then its owner {state().owner_of(t) or '(none mapped)'} approves again")
+        print(bar)
     if args.table:
         t = f"table:{args.table}"
         rec = r["records"].get(args.table)
@@ -532,6 +547,17 @@ def _footer() -> None:
     print(pending.footer(_pending_items()))
 
 
+def _table_blocks(tables: list[str]) -> None:
+    """After a command, say for each table it moved what happens next and whether a person must act."""
+    from . import pending
+    items = _pending_items()
+    for t in tables:
+        if t.endswith(".json"):                       # register also takes a record path
+            t = json.loads(Path(t).read_text(encoding="utf-8"))["object_id"].removeprefix("table:")
+        for i in [i for i in items if i["table"] == t]:
+            print(pending.block(i))
+
+
 def cmd_status(args) -> None:
     s = state()
     rows = s.all_status(args.wave)
@@ -614,6 +640,8 @@ def main(argv: list[str] | None = None) -> None:
 
     args = p.parse_args(argv)
     args.func(args)
+    if args.cmd in ("register", "approve", "reject", "override", "record-conversion", "record-review", "reconcile"):
+        _table_blocks(getattr(args, "tables", None) or [args.table])
     # every command that moves a table ends by saying what is now waiting on people
     if args.cmd in ("scan", "register", "record-analysis", "approve", "reject", "override",
                     "record-conversion", "record-review", "reconcile"):

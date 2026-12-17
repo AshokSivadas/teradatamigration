@@ -29,9 +29,12 @@ def compute(s, records_dir: Path, output_dir: Path, clean_runs_required: int = 1
         was_approved = any(d["status"] == "approved" for d in history)
         eng = assignee or ENGINEERS
 
-        def add(who, kind, action, command, why=""):
+        def add(who, kind, action, command, why="", label=""):
+            human = kind in ("approval", "re-approval") or bool(label)
             items.append({"table": t, "stage": stage, "wave": row["wave"], "who": who, "kind": kind,
-                          "action": action, "command": command, "why": why, "since": row["updated_at"]})
+                          "action": action, "command": command, "why": why, "since": row["updated_at"],
+                          "human": human, "label": label or {"approval": "APPROVAL",
+                                                             "re-approval": "RE-APPROVAL"}.get(kind, "")})
 
         if stage == "discovered":
             if was_approved:
@@ -43,7 +46,7 @@ def compute(s, records_dir: Path, output_dir: Path, clean_runs_required: int = 1
             if last and last["status"] == "rejected":
                 add(eng, "task", "rework the analysis",
                     f'python -m mig analyse {t} --note "<what to change>", then /analyse {t}',
-                    f"rejected by {last['actor']}: {last['reason'] or 'no reason given'}")
+                    f"rejected by {last['actor']}: {last['reason'] or 'no reason given'}", label="REWORK")
             else:
                 why = []
                 a_file = records_dir / t / "analysis.json"
@@ -59,19 +62,23 @@ def compute(s, records_dir: Path, output_dir: Path, clean_runs_required: int = 1
         elif stage == "approved":
             add(eng, "task", "convert", f"/convert {t}")
         elif stage == "converted":
-            add(eng, "task", "review the conversion", f"/review {t}, then python -m mig record-review {t} --as <you>")
+            add(eng, "task", "review the conversion and sign it off",
+                f"/review {t}, then python -m mig record-review {t} --as <you>",
+                "the reviewer agent compares the job with the Teradata code; an engineer reads it and signs off",
+                label="REVIEW")
         elif stage in ("reviewed", "in_parallel_run"):
             run = _last_reconcile(output_dir, t)
             if run and not run.get("clean"):
                 add(eng, "task", "investigate reconciliation differences",
-                    f"see output/pyspark/{t}/reconciliation.json", "the last run did not match Teradata")
+                    f"see output/pyspark/{t}/reconciliation.json", "the last run did not match Teradata",
+                    label="INVESTIGATE")
             else:
                 add(eng, "task", "next parallel-run reconciliation",
                     f"python -m mig reconcile {t} --old <teradata export> --new <shadow output> --keys <KEY>",
                     f"{clean_runs_required} clean runs in a row are needed")
         elif stage == "reconciled":
             add(owner, "approval", "decide the cutover", "(cutover command not built yet)",
-                f"{clean_runs_required} clean runs in a row reached")
+                f"{clean_runs_required} clean runs in a row reached", label="CUTOVER DECISION")
     return items
 
 
@@ -101,3 +108,21 @@ def footer(items: list[dict]) -> str:
     if tasks:
         parts.append(f"{len(tasks)} engineer task(s)")
     return "Waiting on people: " + "; ".join(parts) + ". Details: python -m mig pending"
+
+
+BAR = "=" * 78
+
+
+def block(item: dict) -> str:
+    """ACTION NEEDED when a person must decide or check; NEXT STEP when the next step needs nobody's judgement."""
+    lines = [BAR]
+    who = "the engineers" if item["who"] == ENGINEERS else item["who"]
+    if item["human"]:
+        lines.append(f"ACTION NEEDED - {item['label']}: {who} must {item['action']} ({item['table']}).")
+    else:
+        lines.append(f"NEXT STEP (no human decision needed): {item['action']} ({item['table']}).")
+    if item["why"]:
+        lines.append(f"  Why: {item['why']}")
+    lines.append(f"  {'Then' if item['human'] else 'Run'}: {item['command']}")
+    lines.append(BAR)
+    return "\n".join(lines)

@@ -62,3 +62,9 @@ files yourself to produce lineage, and you never edit what it writes.
 | `estate/mapping.csv` | The same for every table |
 | `records/<TABLE>/column_lineage.csv` | Each column traced across tables to its origin: origin, origin kind, hops, transformed, path |
 | `estate/column_lineage.csv` | The same for every table |
+
+## Closing block
+
+The `mig` command prints an `ACTION NEEDED` block (a person must decide or check) or a `NEXT STEP`
+block (no human decision). End your answer with that block, word for word, as the last thing the person
+reads. If it says ACTION NEEDED, also say so in your first line. Never take the action a person must take.

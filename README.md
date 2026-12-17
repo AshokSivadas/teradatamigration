@@ -59,7 +59,7 @@ python -m venv .venv
 source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 git clone https://github.com/AshokSivadas/teradata-informatica-repo ../teradata-informatica-repo
-python -m pytest -q tests output     # 75 tests; Spark tests need Java
+python -m pytest -q tests output     # 76 tests; Spark tests need Java
 ```
 
 ## Migrate one table
@@ -102,6 +102,23 @@ moves a table (`scan`, `register`, `record-analysis`, `approve`, `reject`, `over
 `record-conversion`, `record-review`, `reconcile`) ends with one line, for example
 `Waiting on people: 1 approval(s) (loyalty.owner 1); 2 engineer task(s)`. Nothing is sent to anyone
 yet: people see it when they run a command or `/pending`.
+
+Every step also ends with a block for the table it moved. `ACTION NEEDED` when a person must decide or
+check, `NEXT STEP` when nobody's judgement is needed:
+
+| After | Block |
+| --- | --- |
+| `scan`, a registered table's record changed | ACTION NEEDED - RE-APPROVAL (analyse again; the owner approves again) |
+| `correct --apply` | ACTION NEEDED - CODE OWNER REVIEW (pull request) |
+| `record-analysis` | ACTION NEEDED - HUMAN REVIEW or APPROVAL (the owner) |
+| `reject` | ACTION NEEDED - REWORK (an engineer writes the note, then /analyse) |
+| `override` | ACTION NEEDED - APPROVAL (the owner) |
+| `record-conversion` | ACTION NEEDED - REVIEW (an engineer signs off after the reviewer agent) |
+| `reconcile` with differences | ACTION NEEDED - INVESTIGATE |
+| `reconcile` reaching the clean runs needed | ACTION NEEDED - CUTOVER DECISION (the owner) |
+| `register`, `approve`, `record-review`, a clean reconcile run | NEXT STEP (no human decision needed) |
+
+The skills and commands end their answer with that block, word for word.
 
 ## Scan
 

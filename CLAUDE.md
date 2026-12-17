@@ -40,4 +40,6 @@ owner approves (human, own terminal) → `/convert` → `/review` → reconcile 
 - Never edit files owned by a `mig` command; the hooks in `.claude/hooks/` block it. Use the command.
 - Never run `mig approve`, `reject` or `override`; they are human-only.
 - Never weaken a test or a gate to make something pass; report the problem.
+- When a `mig` command prints an `ACTION NEEDED` block (a person must decide or check) or a `NEXT STEP`
+  block, end your answer with it word for word. Never take the action a person must take.
 - Run `python -m pytest -q tests output` before committing.
