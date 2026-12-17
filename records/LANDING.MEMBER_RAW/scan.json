@@ -27,7 +27,8 @@
       "type": "Source Qualifier",
       "sql_override": "SELECT MEMBER.MEMBER_NO, MEMBER.FIRST_NM, MEMBER.LAST_NM, MEMBER.EMAIL_ADDR, MEMBER.COUNTRY, MEMBER.ENROLL_DT, MEMBER.STATUS, MEMBER.UPDATED_AT FROM LOYALTY.MEMBER WHERE MEMBER.UPDATED_AT > TO_DATE('$$LAST_EXTRACT_TS', 'YYYY-MM-DD HH24:MI:SS')",
       "start": 49,
-      "end": 60
+      "end": 60,
+      "producer": "infa:LANDING.m_LND_MEMBER"
     },
     {
       "name": "EXP_MEMBER",
@@ -44,7 +45,8 @@
         "o_LOAD_TS": "SESSSTARTTIME"
       },
       "start": 61,
-      "end": 79
+      "end": 79,
+      "producer": "infa:LANDING.m_LND_MEMBER"
     }
   ],
   "schedule": {

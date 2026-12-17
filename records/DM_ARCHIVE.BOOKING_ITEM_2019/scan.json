@@ -19,7 +19,8 @@
     {
       "kind": "bteq_command",
       "start": 1,
-      "end": 1
+      "end": 1,
+      "producer": "script:teradata-informatica-repo:bteq/legacy/archive_booking_2019.bteq"
     },
     {
       "kind": "sql",
@@ -29,17 +30,20 @@
       "target": "DM_ARCHIVE.BOOKING_ITEM_2019",
       "sources": [
         "DM_ORDER.BOOKING_ITEM"
-      ]
+      ],
+      "producer": "script:teradata-informatica-repo:bteq/legacy/archive_booking_2019.bteq"
     },
     {
       "kind": "bteq_command",
       "start": 10,
-      "end": 10
+      "end": 10,
+      "producer": "script:teradata-informatica-repo:bteq/legacy/archive_booking_2019.bteq"
     },
     {
       "kind": "bteq_command",
       "start": 11,
-      "end": 11
+      "end": 11,
+      "producer": "script:teradata-informatica-repo:bteq/legacy/archive_booking_2019.bteq"
     }
   ],
   "transformations": [],

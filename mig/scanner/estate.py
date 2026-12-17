@@ -492,7 +492,8 @@ def mapping_rows_for_csv(m: dict, table: str, producer: dict) -> list[dict]:
 def other_producer(objects: dict, edges: list[dict], pid: str) -> dict:
     """A producer after the main one, with its own chain (job -> script -> code) and schedule."""
     chain, job = _chain(objects, edges, pid)
-    return {"id": pid, "repo": objects[pid]["repo"], "file": objects[pid]["path"], "chain": chain,
+    return {"id": pid, "type": PRODUCER_TYPE.get(objects[pid]["kind"], "other"),
+            "repo": objects[pid]["repo"], "file": objects[pid]["path"], "chain": chain,
             "schedule": {"job": job["name"] if job else None, "waits": job["dependencies"] if job else []}}
 
 
@@ -543,9 +544,12 @@ def make_record(t: str, info: dict, tables: dict, objects: dict, edges: list[dic
         "source_refs": {r: f"HEAD@{commits[r]}" for r in repos_used if r in commits},
         "producer": producer,
         "other_producers": [other_producer(objects, edges, p) for p in prods[1:]],
-        "statements": [{k: v for k, v in s.items() if k != "resolved_sources" and not k.startswith("_")}
-                       for s in main.get("statements", [])],
-        "transformations": main.get("transformations", []),
+        # every producer's code, each entry tagged with the producer it belongs to
+        "statements": [{**{k: v for k, v in s.items() if k != "resolved_sources" and not k.startswith("_")},
+                        "producer": pid}
+                       for pid in prods for s in objects[pid].get("statements", [])],
+        "transformations": [{**tr, "producer": pid}
+                            for pid in prods for tr in objects[pid].get("transformations", [])],
         "schedule": {"job": job["name"] if job else None, "waits": job["dependencies"] if job else []},
         "reads": reads,
         "writes": [t],

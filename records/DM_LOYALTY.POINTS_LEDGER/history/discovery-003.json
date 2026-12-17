@@ -1,0 +1,608 @@
+{
+  "object_id": "table:DM_LOYALTY.POINTS_LEDGER",
+  "source_refs": {
+    "teradata-informatica-repo": "HEAD@10c3516"
+  },
+  "producer": {
+    "id": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+    "type": "stored_procedure",
+    "file": "procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql",
+    "repo": "teradata-informatica-repo",
+    "name": "DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+    "lines": 55,
+    "chain": [
+      "teradata-informatica-repo:azkaban/sp_accrue_flight_points.job",
+      "teradata-informatica-repo:bteq/call_sp_accrue_flight_points.bteq",
+      "teradata-informatica-repo:procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql"
+    ]
+  },
+  "other_producers": [
+    {
+      "id": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+      "repo": "teradata-informatica-repo",
+      "file": "procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql",
+      "chain": [
+        "teradata-informatica-repo:azkaban/sp_load_points_ledger.job",
+        "teradata-informatica-repo:bteq/call_sp_load_points_ledger.bteq",
+        "teradata-informatica-repo:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql"
+      ],
+      "schedule": {
+        "job": "sp_load_points_ledger",
+        "waits": [
+          "sp_load_member"
+        ]
+      }
+    }
+  ],
+  "statements": [
+    {
+      "kind": "sql",
+      "start": 16,
+      "end": 46,
+      "type": "INSERT",
+      "target": "DM_LOYALTY.POINTS_LEDGER",
+      "sources": [
+        "ADS_DOMAIN.MEMBER_TIER_HIST",
+        "DM_ORDER.BOOKING_ITEM"
+      ]
+    },
+    {
+      "kind": "sql",
+      "start": 50,
+      "end": 54,
+      "type": "INSERT_VALUES",
+      "target": "ETL_CTRL.JOB_RUN_LOG",
+      "sources": []
+    }
+  ],
+  "transformations": [],
+  "schedule": {
+    "job": "sp_accrue_flight_points",
+    "waits": [
+      "check_booking_item",
+      "check_member_tier_hist"
+    ]
+  },
+  "reads": [
+    "table:ADS_DOMAIN.MEMBER",
+    "table:ADS_DOMAIN.MEMBER_TIER_HIST",
+    "table:DM_ORDER.BOOKING_ITEM",
+    "table:LANDING.POINTS_TXN_RAW"
+  ],
+  "writes": [
+    "table:DM_LOYALTY.POINTS_LEDGER"
+  ],
+  "runtime_edges": [],
+  "columns": {
+    "LEDGER_ID": {
+      "type": "VARCHAR(40)",
+      "casespecific": false
+    },
+    "MEMBER_ID": {
+      "type": "VARCHAR(40)",
+      "casespecific": false
+    },
+    "TXN_DATE": {
+      "type": "DATE"
+    },
+    "TXN_TYPE": {
+      "type": "VARCHAR(10)",
+      "casespecific": false
+    },
+    "POINTS": {
+      "type": "INT"
+    },
+    "SOURCE_SYSTEM": {
+      "type": "VARCHAR(10)",
+      "casespecific": false
+    },
+    "SOURCE_REF": {
+      "type": "VARCHAR(40)",
+      "casespecific": false
+    },
+    "LOAD_TS": {
+      "type": "TIMESTAMP(0)"
+    }
+  },
+  "source_columns": {
+    "ADS_DOMAIN.MEMBER": {
+      "MEMBER_ID": {
+        "type": "VARCHAR(40)",
+        "casespecific": false
+      },
+      "FULL_NAME": {
+        "type": "VARCHAR(121)",
+        "casespecific": false
+      },
+      "EMAIL": {
+        "type": "VARCHAR(120)",
+        "casespecific": false
+      },
+      "COUNTRY_CODE": {
+        "type": "CHAR(2)",
+        "casespecific": false
+      },
+      "JOIN_DATE": {
+        "type": "DATE"
+      },
+      "IS_ACTIVE": {
+        "type": "CHAR(1)",
+        "casespecific": false
+      },
+      "VALID_FROM": {
+        "type": "DATE"
+      },
+      "VALID_TO": {
+        "type": "DATE"
+      },
+      "IS_CURRENT": {
+        "type": "CHAR(1)",
+        "casespecific": false
+      }
+    },
+    "ADS_DOMAIN.MEMBER_TIER_HIST": {
+      "MEMBER_ID": {
+        "type": "VARCHAR(40)",
+        "casespecific": false
+      },
+      "TIER_CODE": {
+        "type": "CHAR(10)",
+        "casespecific": false
+      },
+      "EFFECTIVE_DT": {
+        "type": "DATE"
+      },
+      "LOAD_TS": {
+        "type": "TIMESTAMP(0)"
+      }
+    },
+    "DM_ORDER.BOOKING_ITEM": {
+      "BOOKING_ITEM_ID": {
+        "type": "VARCHAR(20)",
+        "casespecific": false
+      },
+      "PNR": {
+        "type": "CHAR(6)",
+        "casespecific": false
+      },
+      "MEMBER_ID": {
+        "type": "VARCHAR(40)",
+        "casespecific": false
+      },
+      "FLIGHT_DATE": {
+        "type": "DATE"
+      },
+      "ORIGIN": {
+        "type": "CHAR(3)",
+        "casespecific": false
+      },
+      "DESTINATION": {
+        "type": "CHAR(3)",
+        "casespecific": false
+      },
+      "CABIN": {
+        "type": "CHAR(1)",
+        "casespecific": false
+      },
+      "FARE_AMOUNT": {
+        "type": "DECIMAL(12, 2)"
+      },
+      "BOOKED_TS": {
+        "type": "TIMESTAMP(0)"
+      }
+    },
+    "LANDING.POINTS_TXN_RAW": {
+      "TXN_ID": {
+        "type": "VARCHAR(30)",
+        "casespecific": false
+      },
+      "MEMBER_ID": {
+        "type": "VARCHAR(40)",
+        "casespecific": false
+      },
+      "TXN_TYPE": {
+        "type": "VARCHAR(10)",
+        "casespecific": false
+      },
+      "POINTS": {
+        "type": "INT"
+      },
+      "TXN_TS": {
+        "type": "TIMESTAMP(0)"
+      },
+      "PARTNER_CODE": {
+        "type": "VARCHAR(10)",
+        "casespecific": false
+      },
+      "BATCH_ID": {
+        "type": "INT"
+      },
+      "LOAD_TS": {
+        "type": "TIMESTAMP(0)"
+      }
+    }
+  },
+  "pii": [
+    "MEMBER_ID"
+  ],
+  "level": 3,
+  "flags": [
+    "multiple_producers",
+    "incremental"
+  ],
+  "consumers": [
+    "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER"
+  ],
+  "upstream": [
+    {
+      "node": "table:ADS_DOMAIN.MEMBER",
+      "level": 2,
+      "producers": [
+        "proc:ADS_DOMAIN.SP_LOAD_MEMBER"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:ADS_DOMAIN.MEMBER_TIER_HIST",
+      "level": 2,
+      "producers": [
+        "proc:ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:DM_ORDER.BOOKING_ITEM",
+      "level": 2,
+      "producers": [
+        "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM"
+      ],
+      "flags": [
+        "dynamic_sql_in_producer"
+      ]
+    },
+    {
+      "node": "table:LANDING.BOOKING_CANCEL_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_BOOKING_ITEM"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:LANDING.BOOKING_ITEM_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_BOOKING_ITEM"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:LANDING.MEMBER_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_MEMBER"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:LANDING.MEMBER_TIER_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_MEMBER_TIER"
+      ],
+      "flags": []
+    },
+    {
+      "node": "table:LANDING.POINTS_TXN_RAW",
+      "level": 1,
+      "producers": [
+        "infa:LANDING.m_LND_POINTS_TXN"
+      ],
+      "flags": []
+    },
+    {
+      "node": "external:file:BOOKING_EXTRACT",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "external_source"
+      ]
+    },
+    {
+      "node": "external:oracle:LOYALTY.MEMBER",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "external_source"
+      ]
+    },
+    {
+      "node": "external:oracle:LOYALTY.MEMBER_TIER",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "external_source"
+      ]
+    },
+    {
+      "node": "external:oracle:LOYALTY.POINTS_TXN",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "external_source"
+      ]
+    },
+    {
+      "node": "table:REF.FX_RATE",
+      "level": 0,
+      "producers": [],
+      "flags": [
+        "no_producer_found"
+      ]
+    }
+  ],
+  "mapping": {
+    "table_context": [
+      "[DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS] LEFT JOIN (t) ON t.MEMBER_ID = b.MEMBER_ID",
+      "[DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS] WHERE NOT b.MEMBER_ID IS NULL AND b.FLIGHT_DATE = P_RUN_DATE - 1 AND NOT EXISTS(SELECT 1 FROM DM_LOYALTY.POINTS_LEDGER AS l WHERE l.LEDGER_ID = 'FLT-' || b.BOOKING_ITEM_ID)",
+      "[DM_LOYALTY.SP_LOAD_POINTS_LEDGER] INNER JOIN ADS_DOMAIN.MEMBER ON m.MEMBER_ID = t.MEMBER_ID AND m.IS_CURRENT = 'Y'",
+      "[DM_LOYALTY.SP_LOAD_POINTS_LEDGER] WHERE t.BATCH_ID = P_BATCH_ID AND NOT t.POINTS IS NULL AND NOT EXISTS(SELECT 1 FROM DM_LOYALTY.POINTS_LEDGER AS l WHERE l.LEDGER_ID = 'PTX-' || t.TXN_ID)"
+    ],
+    "columns": [
+      {
+        "target_column": "LEDGER_ID",
+        "sources": [
+          "DM_ORDER.BOOKING_ITEM.BOOKING_ITEM_ID"
+        ],
+        "rule": "'FLT-' || b.BOOKING_ITEM_ID",
+        "kind": "derived",
+        "steps": [],
+        "context": [],
+        "start": 16,
+        "end": 46,
+        "target_table": "DM_LOYALTY.POINTS_LEDGER",
+        "producer": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql"
+      },
+      {
+        "target_column": "LEDGER_ID",
+        "sources": [
+          "LANDING.POINTS_TXN_RAW.TXN_ID"
+        ],
+        "rule": "'PTX-' || t.TXN_ID",
+        "kind": "derived",
+        "steps": [],
+        "context": [],
+        "start": 32,
+        "end": 52,
+        "target_table": "DM_LOYALTY.POINTS_LEDGER",
+        "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql"
+      },
+      {
+        "target_column": "MEMBER_ID",
+        "sources": [
+          "DM_ORDER.BOOKING_ITEM.MEMBER_ID"
+        ],
+        "rule": "b.MEMBER_ID",
+        "kind": "direct",
+        "steps": [],
+        "context": [],
+        "start": 16,
+        "end": 46,
+        "target_table": "DM_LOYALTY.POINTS_LEDGER",
+        "producer": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql"
+      },
+      {
+        "target_column": "MEMBER_ID",
+        "sources": [
+          "LANDING.POINTS_TXN_RAW.MEMBER_ID"
+        ],
+        "rule": "t.MEMBER_ID",
+        "kind": "direct",
+        "steps": [],
+        "context": [],
+        "start": 32,
+        "end": 52,
+        "target_table": "DM_LOYALTY.POINTS_LEDGER",
+        "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql"
+      },
+      {
+        "target_column": "TXN_DATE",
+        "sources": [
+          "DM_ORDER.BOOKING_ITEM.FLIGHT_DATE"
+        ],
+        "rule": "b.FLIGHT_DATE",
+        "kind": "direct",
+        "steps": [],
+        "context": [],
+        "start": 16,
+        "end": 46,
+        "target_table": "DM_LOYALTY.POINTS_LEDGER",
+        "producer": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql"
+      },
+      {
+        "target_column": "TXN_DATE",
+        "sources": [
+          "LANDING.POINTS_TXN_RAW.TXN_TS"
+        ],
+        "rule": "CAST(t.TXN_TS AS DATE)",
+        "kind": "derived",
+        "steps": [],
+        "context": [],
+        "start": 32,
+        "end": 52,
+        "target_table": "DM_LOYALTY.POINTS_LEDGER",
+        "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql"
+      },
+      {
+        "target_column": "TXN_TYPE",
+        "sources": [],
+        "rule": "'FLIGHT'",
+        "kind": "system",
+        "steps": [],
+        "context": [],
+        "start": 16,
+        "end": 46,
+        "target_table": "DM_LOYALTY.POINTS_LEDGER",
+        "producer": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql"
+      },
+      {
+        "target_column": "TXN_TYPE",
+        "sources": [
+          "LANDING.POINTS_TXN_RAW.TXN_TYPE"
+        ],
+        "rule": "UPPER(t.TXN_TYPE)",
+        "kind": "derived",
+        "steps": [],
+        "context": [],
+        "start": 32,
+        "end": 52,
+        "target_table": "DM_LOYALTY.POINTS_LEDGER",
+        "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql"
+      },
+      {
+        "target_column": "POINTS",
+        "sources": [
+          "DM_ORDER.BOOKING_ITEM.FARE_AMOUNT",
+          "ADS_DOMAIN.MEMBER_TIER_HIST.TIER_CODE"
+        ],
+        "rule": "CAST(b.FARE_AMOUNT * CASE TRIM(t.TIER_CODE) WHEN 'PLATINUM' THEN 3.0 WHEN 'GOLD' THEN 2.0 WHEN 'SILVER' THEN 1.5 ELSE 1.0 END AS INT)",
+        "kind": "derived",
+        "steps": [],
+        "context": [
+          "T: WHERE EFFECTIVE_DT <= P_RUN_DATE",
+          "T: QUALIFY ROW_NUMBER() OVER (PARTITION BY MEMBER_ID ORDER BY EFFECTIVE_DT DESC, LOAD_TS DESC) = 1"
+        ],
+        "start": 16,
+        "end": 46,
+        "target_table": "DM_LOYALTY.POINTS_LEDGER",
+        "producer": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql"
+      },
+      {
+        "target_column": "POINTS",
+        "sources": [
+          "LANDING.POINTS_TXN_RAW.POINTS",
+          "LANDING.POINTS_TXN_RAW.TXN_TYPE"
+        ],
+        "rule": "CASE WHEN UPPER(t.TXN_TYPE) = 'BURN' THEN -ABS(t.POINTS) ELSE ABS(t.POINTS) END",
+        "kind": "derived",
+        "steps": [],
+        "context": [],
+        "start": 32,
+        "end": 52,
+        "target_table": "DM_LOYALTY.POINTS_LEDGER",
+        "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql"
+      },
+      {
+        "target_column": "SOURCE_SYSTEM",
+        "sources": [],
+        "rule": "'PSS'",
+        "kind": "system",
+        "steps": [],
+        "context": [],
+        "start": 16,
+        "end": 46,
+        "target_table": "DM_LOYALTY.POINTS_LEDGER",
+        "producer": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql"
+      },
+      {
+        "target_column": "SOURCE_SYSTEM",
+        "sources": [
+          "LANDING.POINTS_TXN_RAW.PARTNER_CODE"
+        ],
+        "rule": "COALESCE(t.PARTNER_CODE, 'LOYALTY')",
+        "kind": "derived",
+        "steps": [],
+        "context": [],
+        "start": 32,
+        "end": 52,
+        "target_table": "DM_LOYALTY.POINTS_LEDGER",
+        "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql"
+      },
+      {
+        "target_column": "SOURCE_REF",
+        "sources": [
+          "DM_ORDER.BOOKING_ITEM.BOOKING_ITEM_ID"
+        ],
+        "rule": "b.BOOKING_ITEM_ID",
+        "kind": "direct",
+        "steps": [],
+        "context": [],
+        "start": 16,
+        "end": 46,
+        "target_table": "DM_LOYALTY.POINTS_LEDGER",
+        "producer": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql"
+      },
+      {
+        "target_column": "SOURCE_REF",
+        "sources": [
+          "LANDING.POINTS_TXN_RAW.TXN_ID"
+        ],
+        "rule": "t.TXN_ID",
+        "kind": "direct",
+        "steps": [],
+        "context": [],
+        "start": 32,
+        "end": 52,
+        "target_table": "DM_LOYALTY.POINTS_LEDGER",
+        "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql"
+      },
+      {
+        "target_column": "LOAD_TS",
+        "sources": [],
+        "rule": "CURRENT_TIMESTAMP(0)",
+        "kind": "system",
+        "steps": [],
+        "context": [],
+        "start": 16,
+        "end": 46,
+        "target_table": "DM_LOYALTY.POINTS_LEDGER",
+        "producer": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql"
+      },
+      {
+        "target_column": "LOAD_TS",
+        "sources": [],
+        "rule": "CURRENT_TIMESTAMP(0)",
+        "kind": "system",
+        "steps": [],
+        "context": [],
+        "start": 32,
+        "end": 52,
+        "target_table": "DM_LOYALTY.POINTS_LEDGER",
+        "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+        "repo": "teradata-informatica-repo",
+        "path": "procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql"
+      }
+    ]
+  },
+  "input_hash": "sha256:aff33a545dc2590da80e985c8e4a08f10a225fbda7ab466e0521c108aebe2fc1"
+}

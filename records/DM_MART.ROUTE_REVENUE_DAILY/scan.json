@@ -20,12 +20,14 @@
     {
       "kind": "bteq_command",
       "start": 1,
-      "end": 1
+      "end": 1,
+      "producer": "script:teradata-informatica-repo:bteq/route_revenue_daily.bteq"
     },
     {
       "kind": "bteq_command",
       "start": 2,
-      "end": 2
+      "end": 2,
+      "producer": "script:teradata-informatica-repo:bteq/route_revenue_daily.bteq"
     },
     {
       "kind": "sql",
@@ -33,12 +35,14 @@
       "end": 8,
       "type": "DELETE",
       "target": "DM_MART.ROUTE_REVENUE_DAILY",
-      "sources": []
+      "sources": [],
+      "producer": "script:teradata-informatica-repo:bteq/route_revenue_daily.bteq"
     },
     {
       "kind": "bteq_command",
       "start": 9,
-      "end": 9
+      "end": 9,
+      "producer": "script:teradata-informatica-repo:bteq/route_revenue_daily.bteq"
     },
     {
       "kind": "sql",
@@ -48,22 +52,26 @@
       "target": "DM_MART.ROUTE_REVENUE_DAILY",
       "sources": [
         "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR"
-      ]
+      ],
+      "producer": "script:teradata-informatica-repo:bteq/route_revenue_daily.bteq"
     },
     {
       "kind": "bteq_command",
       "start": 33,
-      "end": 33
+      "end": 33,
+      "producer": "script:teradata-informatica-repo:bteq/route_revenue_daily.bteq"
     },
     {
       "kind": "bteq_command",
       "start": 35,
-      "end": 35
+      "end": 35,
+      "producer": "script:teradata-informatica-repo:bteq/route_revenue_daily.bteq"
     },
     {
       "kind": "bteq_command",
       "start": 36,
-      "end": 36
+      "end": 36,
+      "producer": "script:teradata-informatica-repo:bteq/route_revenue_daily.bteq"
     }
   ],
   "transformations": [],

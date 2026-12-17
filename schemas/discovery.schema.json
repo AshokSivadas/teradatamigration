@@ -51,15 +51,17 @@
     },
     "other_producers": {
       "type": "array",
-      "items": {"type": "object", "required": ["id", "repo", "file", "chain", "schedule"],
-                "properties": {"id": {"type": "string"}, "repo": {"type": "string"}, "file": {"type": "string"},
+      "items": {"type": "object", "required": ["id", "type", "repo", "file", "chain", "schedule"],
+                "properties": {"id": {"type": "string"},
+                               "type": {"enum": ["bteq", "stored_procedure", "informatica", "other"]},
+                               "repo": {"type": "string"}, "file": {"type": "string"},
                                "chain": {"type": "array", "items": {"type": "string"}},
                                "schedule": {"type": "object", "required": ["job", "waits"],
                                             "properties": {"job": {"type": ["string", "null"]},
                                                            "waits": {"type": "array", "items": {"type": "string"}}}}}}
     },
-    "statements": {"type": "array", "items": {"type": "object", "required": ["kind", "start", "end"]}},
-    "transformations": {"type": "array", "items": {"type": "object"}},
+    "statements": {"type": "array", "items": {"type": "object", "required": ["kind", "start", "end", "producer"]}},
+    "transformations": {"type": "array", "items": {"type": "object", "required": ["name", "type", "producer"]}},
     "schedule": {
       "type": "object",
       "properties": {"job": {"type": ["string", "null"]}, "waits": {"type": "array", "items": {"type": "string"}}}

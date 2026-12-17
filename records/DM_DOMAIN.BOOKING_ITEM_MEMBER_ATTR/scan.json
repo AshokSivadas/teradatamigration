@@ -21,17 +21,20 @@
     {
       "kind": "bteq_command",
       "start": 1,
-      "end": 1
+      "end": 1,
+      "producer": "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq"
     },
     {
       "kind": "bteq_command",
       "start": 2,
-      "end": 2
+      "end": 2,
+      "producer": "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq"
     },
     {
       "kind": "bteq_command",
       "start": 3,
-      "end": 3
+      "end": 3,
+      "producer": "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq"
     },
     {
       "kind": "sql",
@@ -39,12 +42,14 @@
       "end": 10,
       "type": "DELETE",
       "target": "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR",
-      "sources": []
+      "sources": [],
+      "producer": "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq"
     },
     {
       "kind": "bteq_command",
       "start": 11,
-      "end": 11
+      "end": 11,
+      "producer": "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq"
     },
     {
       "kind": "sql",
@@ -55,12 +60,14 @@
       "sources": [
         "ADS_DOMAIN.MEMBER_TIER_HIST",
         "DM_ORDER.BOOKING_ITEM"
-      ]
+      ],
+      "producer": "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq"
     },
     {
       "kind": "bteq_command",
       "start": 43,
-      "end": 43
+      "end": 43,
+      "producer": "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq"
     },
     {
       "kind": "sql",
@@ -68,22 +75,26 @@
       "end": 45,
       "type": "COLLECT STATISTICS",
       "target": null,
-      "sources": []
+      "sources": [],
+      "producer": "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq"
     },
     {
       "kind": "bteq_command",
       "start": 47,
-      "end": 47
+      "end": 47,
+      "producer": "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq"
     },
     {
       "kind": "bteq_command",
       "start": 48,
-      "end": 48
+      "end": 48,
+      "producer": "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq"
     },
     {
       "kind": "bteq_command",
       "start": 49,
-      "end": 49
+      "end": 49,
+      "producer": "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq"
     }
   ],
   "transformations": [],

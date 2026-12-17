@@ -26,14 +26,16 @@
       "name": "SQ_POINTS_TXN",
       "type": "Source Qualifier",
       "start": 115,
-      "end": 125
+      "end": 125,
+      "producer": "infa:LANDING.m_LND_POINTS_TXN"
     },
     {
       "name": "FIL_POINTS_TXN",
       "type": "Filter",
       "filter": "TXN_STATUS = 'POSTED'",
       "start": 126,
-      "end": 135
+      "end": 135,
+      "producer": "infa:LANDING.m_LND_POINTS_TXN"
     },
     {
       "name": "EXP_POINTS_TXN",
@@ -49,7 +51,8 @@
         "o_LOAD_TS": "SESSSTARTTIME"
       },
       "start": 136,
-      "end": 152
+      "end": 152,
+      "producer": "infa:LANDING.m_LND_POINTS_TXN"
     }
   ],
   "schedule": {

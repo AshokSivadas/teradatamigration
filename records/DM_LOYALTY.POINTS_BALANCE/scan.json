@@ -24,7 +24,8 @@
       "end": 27,
       "type": "INSERT_VALUES",
       "target": "ETL_CTRL.JOB_RUN_LOG",
-      "sources": []
+      "sources": [],
+      "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER"
     },
     {
       "kind": "sql",
@@ -35,7 +36,8 @@
       "sources": [
         "ADS_DOMAIN.MEMBER",
         "LANDING.POINTS_TXN_RAW"
-      ]
+      ],
+      "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER"
     },
     {
       "kind": "sql",
@@ -45,7 +47,8 @@
       "target": "DM_LOYALTY.POINTS_BALANCE",
       "sources": [
         "DM_LOYALTY.POINTS_LEDGER"
-      ]
+      ],
+      "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER"
     },
     {
       "kind": "sql",
@@ -53,7 +56,8 @@
       "end": 85,
       "type": "INSERT_VALUES",
       "target": "ETL_CTRL.JOB_RUN_LOG",
-      "sources": []
+      "sources": [],
+      "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER"
     }
   ],
   "transformations": [],

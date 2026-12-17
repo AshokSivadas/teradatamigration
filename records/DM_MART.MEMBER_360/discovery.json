@@ -24,7 +24,8 @@
       "end": 16,
       "type": "DELETE",
       "target": "DM_MART.MEMBER_360",
-      "sources": []
+      "sources": [],
+      "producer": "proc:DM_MART.SP_BUILD_MEMBER_360"
     },
     {
       "kind": "sql",
@@ -36,7 +37,8 @@
         "ADS_DOMAIN.MEMBER",
         "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR",
         "DM_LOYALTY.POINTS_BALANCE"
-      ]
+      ],
+      "producer": "proc:DM_MART.SP_BUILD_MEMBER_360"
     },
     {
       "kind": "sql",
@@ -44,7 +46,8 @@
       "end": 56,
       "type": "INSERT_VALUES",
       "target": "ETL_CTRL.JOB_RUN_LOG",
-      "sources": []
+      "sources": [],
+      "producer": "proc:DM_MART.SP_BUILD_MEMBER_360"
     }
   ],
   "transformations": [],
@@ -525,5 +528,5 @@
       }
     ]
   },
-  "input_hash": "sha256:e79e06b4c349d345fb9c4c732f5455d738fe0432ea43ebe94a7e4585fc6fced0"
+  "input_hash": "sha256:acd457af2d7d5d87dc08af6309a99e537c7a108ee2b203809039458f55265fed"
 }

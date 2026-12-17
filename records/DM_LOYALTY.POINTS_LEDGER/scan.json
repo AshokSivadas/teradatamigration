@@ -19,6 +19,7 @@
   "other_producers": [
     {
       "id": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+      "type": "stored_procedure",
       "repo": "teradata-informatica-repo",
       "file": "procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql",
       "chain": [
@@ -44,7 +45,8 @@
       "sources": [
         "ADS_DOMAIN.MEMBER_TIER_HIST",
         "DM_ORDER.BOOKING_ITEM"
-      ]
+      ],
+      "producer": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS"
     },
     {
       "kind": "sql",
@@ -52,7 +54,49 @@
       "end": 54,
       "type": "INSERT_VALUES",
       "target": "ETL_CTRL.JOB_RUN_LOG",
-      "sources": []
+      "sources": [],
+      "producer": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS"
+    },
+    {
+      "kind": "sql",
+      "start": 23,
+      "end": 27,
+      "type": "INSERT_VALUES",
+      "target": "ETL_CTRL.JOB_RUN_LOG",
+      "sources": [],
+      "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER"
+    },
+    {
+      "kind": "sql",
+      "start": 32,
+      "end": 52,
+      "type": "INSERT",
+      "target": "DM_LOYALTY.POINTS_LEDGER",
+      "sources": [
+        "ADS_DOMAIN.MEMBER",
+        "LANDING.POINTS_TXN_RAW"
+      ],
+      "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER"
+    },
+    {
+      "kind": "sql",
+      "start": 57,
+      "end": 77,
+      "type": "MERGE",
+      "target": "DM_LOYALTY.POINTS_BALANCE",
+      "sources": [
+        "DM_LOYALTY.POINTS_LEDGER"
+      ],
+      "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER"
+    },
+    {
+      "kind": "sql",
+      "start": 81,
+      "end": 85,
+      "type": "INSERT_VALUES",
+      "target": "ETL_CTRL.JOB_RUN_LOG",
+      "sources": [],
+      "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER"
     }
   ],
   "transformations": [],

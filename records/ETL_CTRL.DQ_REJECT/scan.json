@@ -25,7 +25,8 @@
       "end": 56,
       "type": "INSERT_VALUES",
       "target": "ETL_CTRL.JOB_RUN_LOG",
-      "sources": []
+      "sources": [],
+      "producer": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM"
     },
     {
       "kind": "sql",
@@ -33,7 +34,8 @@
       "end": 64,
       "type": "INSERT_VALUES",
       "target": "ETL_CTRL.JOB_RUN_LOG",
-      "sources": []
+      "sources": [],
+      "producer": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM"
     },
     {
       "kind": "sql",
@@ -43,7 +45,8 @@
       "target": null,
       "sources": [
         "LANDING.BOOKING_ITEM_RAW"
-      ]
+      ],
+      "producer": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM"
     },
     {
       "kind": "sql",
@@ -51,7 +54,8 @@
       "end": 77,
       "type": "INSERT_VALUES",
       "target": "ETL_CTRL.JOB_RUN_LOG",
-      "sources": []
+      "sources": [],
+      "producer": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM"
     },
     {
       "kind": "sql",
@@ -61,7 +65,8 @@
       "target": "VT_BOOKING_CLEAN",
       "sources": [
         "LANDING.BOOKING_ITEM_RAW"
-      ]
+      ],
+      "producer": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM"
     },
     {
       "kind": "sql",
@@ -71,7 +76,8 @@
       "target": "ETL_CTRL.DQ_REJECT",
       "sources": [
         "VT_BOOKING_CLEAN"
-      ]
+      ],
+      "producer": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM"
     },
     {
       "kind": "sql",
@@ -79,7 +85,8 @@
       "end": 133,
       "type": "DELETE",
       "target": "VT_BOOKING_CLEAN",
-      "sources": []
+      "sources": [],
+      "producer": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM"
     },
     {
       "kind": "sql",
@@ -89,7 +96,8 @@
       "target": "VT_FX_LATEST",
       "sources": [
         "REF.FX_RATE"
-      ]
+      ],
+      "producer": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM"
     },
     {
       "kind": "sql",
@@ -100,7 +108,8 @@
       "sources": [
         "VT_BOOKING_CLEAN",
         "VT_FX_LATEST"
-      ]
+      ],
+      "producer": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM"
     },
     {
       "kind": "sql",
@@ -111,7 +120,8 @@
       "sources": [
         "VT_BOOKING_CLEAN",
         "VT_FX_LATEST"
-      ]
+      ],
+      "producer": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM"
     },
     {
       "kind": "sql",
@@ -121,7 +131,8 @@
       "target": null,
       "sources": [
         "VT_BOOKING_FX"
-      ]
+      ],
+      "producer": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM"
     },
     {
       "kind": "sql",
@@ -131,7 +142,8 @@
       "target": "DM_ORDER.BOOKING_ITEM",
       "sources": [
         "VT_BOOKING_FX"
-      ]
+      ],
+      "producer": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM"
     },
     {
       "kind": "sql",
@@ -139,7 +151,8 @@
       "end": 218,
       "type": "INSERT_VALUES",
       "target": "ETL_CTRL.JOB_RUN_LOG",
-      "sources": []
+      "sources": [],
+      "producer": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM"
     },
     {
       "kind": "sql",
@@ -150,7 +163,8 @@
       "sources": [
         "LANDING.BOOKING_CANCEL_RAW"
       ],
-      "role": "cursor"
+      "role": "cursor",
+      "producer": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM"
     },
     {
       "kind": "sql",
@@ -161,7 +175,8 @@
       "sources": [],
       "loop_sources": [
         "LANDING.BOOKING_CANCEL_RAW"
-      ]
+      ],
+      "producer": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM"
     },
     {
       "kind": "sql",
@@ -169,7 +184,8 @@
       "end": 241,
       "type": "INSERT_VALUES",
       "target": "ETL_CTRL.JOB_RUN_LOG",
-      "sources": []
+      "sources": [],
+      "producer": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM"
     },
     {
       "kind": "sql",
@@ -179,7 +195,8 @@
       "target": null,
       "sources": [],
       "calls": "DBC.SYSEXECSQL",
-      "dynamic_sql": true
+      "dynamic_sql": true,
+      "producer": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM"
     },
     {
       "kind": "sql",
@@ -189,7 +206,8 @@
       "target": null,
       "sources": [],
       "calls": "DBC.SYSEXECSQL",
-      "dynamic_sql": true
+      "dynamic_sql": true,
+      "producer": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM"
     },
     {
       "kind": "sql",
@@ -197,7 +215,8 @@
       "end": 275,
       "type": "INSERT_VALUES",
       "target": "ETL_CTRL.JOB_RUN_LOG",
-      "sources": []
+      "sources": [],
+      "producer": "proc:DM_ORDER.SP_LOAD_BOOKING_ITEM"
     }
   ],
   "transformations": [],

@@ -27,7 +27,8 @@
       "type": "Source Qualifier",
       "sql_override": "SELECT MEMBER_TIER.MEMBER_NO, MEMBER_TIER.TIER, MEMBER_TIER.VALID_FROM, MEMBER_TIER.UPDATED_AT FROM LOYALTY.MEMBER_TIER WHERE MEMBER_TIER.UPDATED_AT > TO_DATE('$$LAST_EXTRACT_TS', 'YYYY-MM-DD HH24:MI:SS') AND MEMBER_TIER.STATUS = 'A'",
       "start": 283,
-      "end": 294
+      "end": 294,
+      "producer": "infa:LANDING.m_LND_MEMBER_TIER"
     },
     {
       "name": "EXP_MEMBER_TIER",
@@ -41,7 +42,8 @@
         "o_LOAD_TS": "SESSSTARTTIME"
       },
       "start": 295,
-      "end": 307
+      "end": 307,
+      "producer": "infa:LANDING.m_LND_MEMBER_TIER"
     }
   ],
   "schedule": {

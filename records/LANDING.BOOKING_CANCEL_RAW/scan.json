@@ -26,14 +26,16 @@
       "name": "SQ_BOOKING_EXTRACT",
       "type": "Source Qualifier",
       "start": 60,
-      "end": 80
+      "end": 80,
+      "producer": "infa:LANDING.m_LND_BOOKING_ITEM"
     },
     {
       "name": "FIL_EXCLUDE_TEST",
       "type": "Filter",
       "filter": "UPPER(LTRIM(RTRIM(IS_TEST_BOOKING))) != 'Y'",
       "start": 81,
-      "end": 96
+      "end": 96,
+      "producer": "infa:LANDING.m_LND_BOOKING_ITEM"
     },
     {
       "name": "EXP_CLEANSE_BOOKING",
@@ -57,7 +59,8 @@
         "o_RECORD_TYPE": "UPPER(LTRIM(RTRIM(RECORD_TYPE)))"
       },
       "start": 97,
-      "end": 127
+      "end": 127,
+      "producer": "infa:LANDING.m_LND_BOOKING_ITEM"
     },
     {
       "name": "RTR_BY_RECORD_TYPE",
@@ -67,7 +70,8 @@
         "ACTIVE": "IN(o_RECORD_TYPE, 'N', 'U')"
       },
       "start": 128,
-      "end": 198
+      "end": 198,
+      "producer": "infa:LANDING.m_LND_BOOKING_ITEM"
     }
   ],
   "schedule": {

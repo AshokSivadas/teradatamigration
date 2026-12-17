@@ -24,7 +24,8 @@
       "end": 29,
       "type": "INSERT_VALUES",
       "target": "ETL_CTRL.JOB_RUN_LOG",
-      "sources": []
+      "sources": [],
+      "producer": "proc:ADS_DOMAIN.SP_LOAD_MEMBER"
     },
     {
       "kind": "sql",
@@ -34,7 +35,8 @@
       "target": "VT_MEMBER",
       "sources": [
         "LANDING.MEMBER_RAW"
-      ]
+      ],
+      "producer": "proc:ADS_DOMAIN.SP_LOAD_MEMBER"
     },
     {
       "kind": "sql",
@@ -44,7 +46,8 @@
       "target": "ADS_DOMAIN.MEMBER",
       "sources": [
         "VT_MEMBER"
-      ]
+      ],
+      "producer": "proc:ADS_DOMAIN.SP_LOAD_MEMBER"
     },
     {
       "kind": "sql",
@@ -54,7 +57,8 @@
       "target": "ADS_DOMAIN.MEMBER",
       "sources": [
         "VT_MEMBER"
-      ]
+      ],
+      "producer": "proc:ADS_DOMAIN.SP_LOAD_MEMBER"
     },
     {
       "kind": "sql",
@@ -62,7 +66,8 @@
       "end": 92,
       "type": "INSERT_VALUES",
       "target": "ETL_CTRL.JOB_RUN_LOG",
-      "sources": []
+      "sources": [],
+      "producer": "proc:ADS_DOMAIN.SP_LOAD_MEMBER"
     }
   ],
   "transformations": [],

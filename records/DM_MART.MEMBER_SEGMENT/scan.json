@@ -20,12 +20,14 @@
     {
       "kind": "bteq_command",
       "start": 1,
-      "end": 1
+      "end": 1,
+      "producer": "script:teradata-informatica-repo:bteq/member_segment.bteq"
     },
     {
       "kind": "bteq_command",
       "start": 2,
-      "end": 2
+      "end": 2,
+      "producer": "script:teradata-informatica-repo:bteq/member_segment.bteq"
     },
     {
       "kind": "sql",
@@ -33,12 +35,14 @@
       "end": 6,
       "type": "DELETE",
       "target": "DM_MART.MEMBER_SEGMENT",
-      "sources": []
+      "sources": [],
+      "producer": "script:teradata-informatica-repo:bteq/member_segment.bteq"
     },
     {
       "kind": "bteq_command",
       "start": 7,
-      "end": 7
+      "end": 7,
+      "producer": "script:teradata-informatica-repo:bteq/member_segment.bteq"
     },
     {
       "kind": "sql",
@@ -48,22 +52,26 @@
       "target": "DM_MART.MEMBER_SEGMENT",
       "sources": [
         "DM_MART.MEMBER_360"
-      ]
+      ],
+      "producer": "script:teradata-informatica-repo:bteq/member_segment.bteq"
     },
     {
       "kind": "bteq_command",
       "start": 31,
-      "end": 31
+      "end": 31,
+      "producer": "script:teradata-informatica-repo:bteq/member_segment.bteq"
     },
     {
       "kind": "bteq_command",
       "start": 33,
-      "end": 33
+      "end": 33,
+      "producer": "script:teradata-informatica-repo:bteq/member_segment.bteq"
     },
     {
       "kind": "bteq_command",
       "start": 34,
-      "end": 34
+      "end": 34,
+      "producer": "script:teradata-informatica-repo:bteq/member_segment.bteq"
     }
   ],
   "transformations": [],

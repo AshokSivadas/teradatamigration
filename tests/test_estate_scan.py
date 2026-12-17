@@ -321,3 +321,27 @@ def test_path_hook(path, agent, blocked):
 def test_bash_hook(cmd, blocked):
     code, err = _hook("guard_bash.py", {"tool_input": {"command": cmd}})
     assert (code == 2) == blocked, err
+
+
+
+def test_every_producer_is_fully_described_in_multi_producer_records(tmp_path):
+    """One rule for every per-producer field, so a field that forgets the other producers fails here."""
+    r = _scan(tmp_path, {"src": {"path": str(SAMPLE)}})
+    multi = {t: rec for t, rec in r["records"].items() if rec["other_producers"]}
+    assert "DM_LOYALTY.POINTS_LEDGER" in multi
+    for t, rec in multi.items():
+        ids = [rec["producer"]["id"]] + [o["id"] for o in rec["other_producers"]]
+        for o in rec["other_producers"]:
+            assert o["type"] and o["chain"] and "job" in o["schedule"], (t, o["id"])
+        code_kinds = {"bteq", "stored_procedure"}
+        for pid in ids:
+            kind = rec["producer"]["type"] if pid == rec["producer"]["id"] else \
+                next(o["type"] for o in rec["other_producers"] if o["id"] == pid)
+            if kind in code_kinds:
+                assert any(s["producer"] == pid for s in rec["statements"]), (t, pid, "statements")
+            if kind == "informatica":
+                assert any(x["producer"] == pid for x in rec["transformations"]), (t, pid, "transformations")
+            assert any(m["producer"] == pid for m in rec["mapping"]["columns"]), (t, pid, "mapping")
+    led = multi["DM_LOYALTY.POINTS_LEDGER"]
+    second = [s for s in led["statements"] if s["producer"] == "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER"]
+    assert {s["type"] for s in second} >= {"INSERT", "MERGE"}          # ledger insert and the POINTS_BALANCE merge

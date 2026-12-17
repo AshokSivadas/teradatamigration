@@ -25,7 +25,8 @@
       "end": 26,
       "type": "INSERT_VALUES",
       "target": "ETL_CTRL.JOB_RUN_LOG",
-      "sources": []
+      "sources": [],
+      "producer": "proc:ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST"
     },
     {
       "kind": "sql",
@@ -35,7 +36,8 @@
       "target": "ADS_DOMAIN.MEMBER_TIER_HIST",
       "sources": [
         "LANDING.MEMBER_TIER_RAW"
-      ]
+      ],
+      "producer": "proc:ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST"
     },
     {
       "kind": "sql",
@@ -43,7 +45,8 @@
       "end": 54,
       "type": "INSERT_VALUES",
       "target": "ETL_CTRL.JOB_RUN_LOG",
-      "sources": []
+      "sources": [],
+      "producer": "proc:ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST"
     }
   ],
   "transformations": [],
