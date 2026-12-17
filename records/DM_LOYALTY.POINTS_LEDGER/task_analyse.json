@@ -1,7 +1,7 @@
 {
   "table": "DM_LOYALTY.POINTS_LEDGER",
   "discovery": "/home/claude/teradatamigration/records/DM_LOYALTY.POINTS_LEDGER/discovery.json",
-  "discovery_hash": "sha256:6686782efc5d7b3ae1ca97973c69193617a77326d52f4085704535e9b3fecaea",
+  "discovery_hash": "sha256:aff33a545dc2590da80e985c8e4a08f10a225fbda7ab466e0521c108aebe2fc1",
   "write_to": "/home/claude/teradatamigration/records/DM_LOYALTY.POINTS_LEDGER/analysis.json",
   "notes": [],
   "producers": [
@@ -14,12 +14,30 @@
         "teradata-informatica-repo:azkaban/sp_accrue_flight_points.job",
         "teradata-informatica-repo:bteq/call_sp_accrue_flight_points.bteq",
         "teradata-informatica-repo:procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql"
-      ]
+      ],
+      "schedule": {
+        "job": "sp_accrue_flight_points",
+        "waits": [
+          "check_booking_item",
+          "check_member_tier_hist"
+        ]
+      }
     },
     {
       "id": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
       "repo": "teradata-informatica-repo",
-      "file": "procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql"
+      "file": "procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql",
+      "chain": [
+        "teradata-informatica-repo:azkaban/sp_load_points_ledger.job",
+        "teradata-informatica-repo:bteq/call_sp_load_points_ledger.bteq",
+        "teradata-informatica-repo:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql"
+      ],
+      "schedule": {
+        "job": "sp_load_points_ledger",
+        "waits": [
+          "sp_load_member"
+        ]
+      }
     }
   ],
   "cite_with": {
@@ -42,7 +60,7 @@
   ],
   "template": {
     "object_id": "DM_LOYALTY.POINTS_LEDGER",
-    "discovery_hash": "sha256:6686782efc5d7b3ae1ca97973c69193617a77326d52f4085704535e9b3fecaea",
+    "discovery_hash": "sha256:aff33a545dc2590da80e985c8e4a08f10a225fbda7ab466e0521c108aebe2fc1",
     "summary": "",
     "disposition": "",
     "approach": "",
