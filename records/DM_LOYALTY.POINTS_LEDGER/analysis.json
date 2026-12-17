@@ -1,7 +1,7 @@
 {
   "object_id": "DM_LOYALTY.POINTS_LEDGER",
-  "discovery_hash": "sha256:aff33a545dc2590da80e985c8e4a08f10a225fbda7ab466e0521c108aebe2fc1",
-  "summary": "Append-only loyalty points ledger: one row per points transaction per member. Two procedures add rows: SP_ACCRUE_FLIGHT_POINTS adds flight earnings for yesterday's flights (fare x tier multiplier, LEDGER_ID 'FLT-<booking item>'), and SP_LOAD_POINTS_LEDGER adds partner earn and redemptions from one landing batch (BURN stored as negative, LEDGER_ID 'PTX-<txn id>'). Neither re-inserts a LEDGER_ID already present.",
+  "discovery_hash": "sha256:d2648d5331eecc98831f87a2a449adbac48323e77b534080b259690c3df1625d",
+  "summary": "Append-only loyalty points ledger: one row per points transaction per member, holding flight accruals (fare x tier multiplier, flights on the day before the run date) and partner earn / redemption (BURN, stored negative) transactions from the landing batch. It is loaded by two separately scheduled Azkaban jobs, each adding only rows whose LEDGER_ID is not already present.",
   "disposition": "REPLACE",
   "approach": "like_for_like",
   "confidence": 0.8,
@@ -9,27 +9,27 @@
     {
       "producer": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
       "action": "convert",
-      "job": "job_accrue_flight_points",
-      "notes": "Run by Azkaban job sp_accrue_flight_points (waits on check_booking_item, check_member_tier_hist) via BTEQ CALL with P_RUN_DATE. Appends 'FLT-' rows for DM_ORDER.BOOKING_ITEM with FLIGHT_DATE = P_RUN_DATE - 1 and non-null MEMBER_ID. The tier comes from the latest ADS_DOMAIN.MEMBER_TIER_HIST row with EFFECTIVE_DT <= P_RUN_DATE (QUALIFY ROW_NUMBER), joined with a LEFT JOIN, so a member with no tier gets multiplier 1.0. Rows whose LEDGER_ID already exists are skipped. The JOB_RUN_LOG insert (lines 50-54) is run logging; the platform's own run logging replaces it, and the job does not convert it. No error handler. The job writes only this table.",
+      "job": "job_points_ledger_flight_accrual",
+      "notes": "Inserts flight accrual rows (LEDGER_ID 'FLT-' || BOOKING_ITEM_ID, TXN_TYPE 'FLIGHT', SOURCE_SYSTEM 'PSS') for DM_ORDER.BOOKING_ITEM rows with a member and FLIGHT_DATE = P_RUN_DATE - 1, points = CAST(FARE_AMOUNT x tier multiplier AS INTEGER) using the member's latest tier on or before P_RUN_DATE (LEFT JOIN, so no tier gives multiplier 1.0), skipping LEDGER_IDs already in the ledger. Parameter: P_RUN_DATE. Its ETL_CTRL.JOB_RUN_LOG insert (lines 50-54) is run logging that the new platform does itself and is not part of this job. Azkaban job sp_accrue_flight_points, waits on check_booking_item and check_member_tier_hist.",
       "evidence": [
-        "teradata-informatica-repo@10c3516:azkaban/sp_accrue_flight_points.job:1-3",
-        "teradata-informatica-repo@10c3516:bteq/call_sp_accrue_flight_points.bteq:4-5",
         "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql:16-46",
-        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql:50-54"
+        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql:50-54",
+        "teradata-informatica-repo@10c3516:bteq/call_sp_accrue_flight_points.bteq:4-5",
+        "teradata-informatica-repo@10c3516:azkaban/sp_accrue_flight_points.job:1-3"
       ]
     },
     {
       "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
       "action": "convert",
-      "job": "job_load_points_ledger",
-      "notes": "Run by Azkaban job sp_load_points_ledger (waits on sp_load_member) via BTEQ CALL with BATCH_ID and RUN_DATE. Appends 'PTX-' rows from LANDING.POINTS_TXN_RAW for one BATCH_ID with non-null POINTS, inner-joined to the current ADS_DOMAIN.MEMBER row (IS_CURRENT = 'Y'). Rows whose LEDGER_ID already exists are skipped. The same procedure then MERGEs DM_LOYALTY.POINTS_BALANCE from the WHOLE ledger (lines 57-77), so it is this table's real downstream reader. That MERGE belongs to the POINTS_BALANCE analysis, but it must run after the ledger append inside the same job. The EXIT HANDLER (18-28) and the JOB_RUN_LOG inserts (23-27, 81-85) are run logging and error handling that the platform does itself.",
+      "job": "job_points_ledger_partner_txn",
+      "notes": "Inserts partner earn and redemption rows (LEDGER_ID 'PTX-' || TXN_ID, TXN_TYPE UPPER(TXN_TYPE), BURN stored as -ABS(POINTS), else ABS(POINTS), SOURCE_SYSTEM COALESCE(PARTNER_CODE,'LOYALTY')) from LANDING.POINTS_TXN_RAW for batch P_BATCH_ID, only for members with a current ADS_DOMAIN.MEMBER row (IS_CURRENT = 'Y'), POINTS not null, skipping LEDGER_IDs already in the ledger. Parameters: P_BATCH_ID (and P_RUN_DATE, used only by the balance MERGE and the log). The same procedure then MERGEs DM_LOYALTY.POINTS_BALANCE from the whole ledger (lines 57-77): that is a different target table and is NOT part of this job; it belongs to the POINTS_BALANCE analysis. The ETL_CTRL.JOB_RUN_LOG inserts (lines 23-27 failure, 81-85 success) are run logging the platform does itself. Azkaban job sp_load_points_ledger, waits on sp_load_member.",
       "evidence": [
-        "teradata-informatica-repo@10c3516:azkaban/sp_load_points_ledger.job:1-3",
-        "teradata-informatica-repo@10c3516:bteq/call_sp_load_points_ledger.bteq:4-5",
-        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql:18-28",
         "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql:32-52",
         "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql:57-77",
-        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql:81-85"
+        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql:18-28",
+        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql:81-85",
+        "teradata-informatica-repo@10c3516:bteq/call_sp_load_points_ledger.bteq:4-5",
+        "teradata-informatica-repo@10c3516:azkaban/sp_load_points_ledger.job:1-3"
       ]
     }
   ],
@@ -38,59 +38,54 @@
       "target_column": "LEDGER_ID",
       "producer": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
       "verdict": "confirmed",
-      "note": "'FLT-' || BOOKING_ITEM_ID (VARCHAR(20), fits in VARCHAR(40)). LEDGER_ID is also the NOT EXISTS key and is NOT CASESPECIFIC, so the anti-join compares lower(rtrim()) on both sides.",
+      "note": "'FLT-' || b.BOOKING_ITEM_ID. BOOKING_ITEM_ID is VARCHAR(20), result fits VARCHAR(40). Also the anti-join key (see incremental).",
       "evidence": [
-        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql:18-18",
-        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql:42-46"
+        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql:16-46"
       ]
     },
     {
       "target_column": "LEDGER_ID",
       "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
       "verdict": "confirmed",
-      "note": "'PTX-' || TXN_ID (VARCHAR(30), fits in VARCHAR(40)). Used as the NOT EXISTS key; compare lower(rtrim()) on both sides.",
+      "note": "'PTX-' || t.TXN_ID. TXN_ID is VARCHAR(30) NOT NULL, result fits VARCHAR(40). Also the anti-join key.",
       "evidence": [
-        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql:34-34",
-        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql:48-52"
+        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql:32-52"
       ]
     },
     {
       "target_column": "MEMBER_ID",
       "producer": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
       "verdict": "confirmed",
-      "note": "Direct copy of b.MEMBER_ID; rows with NULL MEMBER_ID are filtered out (target column is NOT NULL). PII: do not print or log.",
+      "note": "Direct copy of b.MEMBER_ID; NULLs excluded by the WHERE clause (target is NOT NULL). PII.",
       "evidence": [
-        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql:19-19",
-        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql:40-40"
+        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql:16-46"
       ]
     },
     {
       "target_column": "MEMBER_ID",
       "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
       "verdict": "confirmed",
-      "note": "Direct copy of t.MEMBER_ID (the raw value, not m.MEMBER_ID); the INNER JOIN to ADS_DOMAIN.MEMBER drops NULLs and unknown members. PII: do not print or log.",
+      "note": "Direct copy of t.MEMBER_ID (the landing value, not m.MEMBER_ID; the two can differ in case because the join is case-insensitive). PII.",
       "evidence": [
-        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql:35-35",
-        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql:42-45"
+        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql:32-52"
       ]
     },
     {
       "target_column": "TXN_DATE",
       "producer": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
       "verdict": "confirmed",
-      "note": "Direct copy of b.FLIGHT_DATE; always equals P_RUN_DATE - 1 because of the filter.",
+      "note": "Direct copy of b.FLIGHT_DATE (NOT NULL in source).",
       "evidence": [
-        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql:20-20",
-        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql:41-41"
+        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql:16-46"
       ]
     },
     {
       "target_column": "TXN_DATE",
       "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
       "verdict": "confirmed",
-      "note": "CAST(TXN_TS AS DATE). TXN_TS is nullable but TXN_DATE is NOT NULL: in Teradata a NULL TXN_TS makes the whole INSERT fail (see gaps). Cast without a time-zone shift.",
+      "note": "CAST(t.TXN_TS AS DATE). TXN_TS is nullable but TXN_DATE is NOT NULL: see gaps.",
       "evidence": [
-        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql:36-36",
+        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql:32-52",
         "teradata-informatica-repo@10c3516:ddl/loyalty_and_mart_tables.sql:17-26",
         "teradata-informatica-repo@10c3516:ddl/loyalty_and_mart_tables.sql:40-49"
       ]
@@ -99,9 +94,9 @@
       "target_column": "TXN_TYPE",
       "producer": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
       "verdict": "confirmed",
-      "note": "Constant 'FLIGHT'.",
+      "note": "Literal 'FLIGHT'.",
       "evidence": [
-        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql:21-21"
+        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql:16-46"
       ]
     },
     {
@@ -110,14 +105,14 @@
       "verdict": "confirmed",
       "note": "UPPER(t.TXN_TYPE); NULL stays NULL.",
       "evidence": [
-        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql:37-37"
+        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql:32-52"
       ]
     },
     {
       "target_column": "POINTS",
       "producer": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
       "verdict": "confirmed",
-      "note": "The rule and context (latest tier row with EFFECTIVE_DT <= P_RUN_DATE, QUALIFY ROW_NUMBER) match the code. Conversion points: TIER_CODE is CHAR(10) NOT CASESPECIFIC, so the CASE compares upper(trim(TIER_CODE)). The multipliers must be DECIMAL literals, not doubles, and the result is cast to int with truncation. A missing tier (LEFT JOIN) gives 1.0; a NULL FARE_AMOUNT gives NULL. The window partitions by lower(rtrim(MEMBER_ID)). The join on MEMBER_ID uses lower(rtrim()) on both sides.",
+      "note": "CAST(b.FARE_AMOUNT * CASE TRIM(t.TIER_CODE) WHEN 'PLATINUM' THEN 3.0 WHEN 'GOLD' THEN 2.0 WHEN 'SILVER' THEN 1.5 ELSE 1.0 END AS INTEGER), tier from MEMBER_TIER_HIST with EFFECTIVE_DT <= P_RUN_DATE and QUALIFY latest per MEMBER_ID (EFFECTIVE_DT DESC, LOAD_TS DESC). Scan rule and context match. The CASE comparison is on a NOT CASESPECIFIC column, so it is case-insensitive; NULL FARE_AMOUNT gives NULL POINTS.",
       "evidence": [
         "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql:22-27",
         "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql:32-39"
@@ -127,26 +122,25 @@
       "target_column": "POINTS",
       "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
       "verdict": "confirmed",
-      "note": "BURN gives -ABS(POINTS); anything else (including NULL TXN_TYPE) gives +ABS(POINTS). Rows with NULL POINTS are filtered out.",
+      "note": "CASE WHEN UPPER(t.TXN_TYPE) = 'BURN' THEN -ABS(t.POINTS) ELSE ABS(t.POINTS) END; NULL POINTS filtered out; NULL TXN_TYPE falls to ELSE (positive).",
       "evidence": [
-        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql:38-38",
-        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql:47-47"
+        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql:38-38"
       ]
     },
     {
       "target_column": "SOURCE_SYSTEM",
       "producer": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
       "verdict": "confirmed",
-      "note": "Constant 'PSS'.",
+      "note": "Literal 'PSS'.",
       "evidence": [
-        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql:28-28"
+        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql:16-46"
       ]
     },
     {
       "target_column": "SOURCE_SYSTEM",
       "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
       "verdict": "confirmed",
-      "note": "COALESCE(PARTNER_CODE, 'LOYALTY'): only NULL becomes 'LOYALTY'; an empty string stays empty.",
+      "note": "COALESCE(t.PARTNER_CODE, 'LOYALTY'); an empty-string PARTNER_CODE stays '' (not replaced).",
       "evidence": [
         "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql:39-39"
       ]
@@ -157,7 +151,7 @@
       "verdict": "confirmed",
       "note": "Direct copy of b.BOOKING_ITEM_ID.",
       "evidence": [
-        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql:29-29"
+        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql:16-46"
       ]
     },
     {
@@ -166,95 +160,98 @@
       "verdict": "confirmed",
       "note": "Direct copy of t.TXN_ID.",
       "evidence": [
-        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql:40-40"
+        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql:32-52"
       ]
     },
     {
       "target_column": "LOAD_TS",
       "producer": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
       "verdict": "confirmed",
-      "note": "Load time CURRENT_TIMESTAMP(0), truncated to seconds. It differs from the Teradata baseline in every run, so the validator must decide how to compare it (a human approves any ignored column).",
+      "note": "CURRENT_TIMESTAMP(0): load time to whole seconds; will not match Teradata row-for-row.",
       "evidence": [
-        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql:30-30"
+        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql:16-46"
       ]
     },
     {
       "target_column": "LOAD_TS",
       "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
       "verdict": "confirmed",
-      "note": "Load time CURRENT_TIMESTAMP(0), truncated to seconds; same comparison issue as above.",
+      "note": "CURRENT_TIMESTAMP(0): load time to whole seconds; will not match Teradata row-for-row.",
       "evidence": [
-        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql:41-41"
+        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql:32-52"
       ]
     }
   ],
   "flag_decisions": [
     {
       "flag": "multiple_producers",
-      "decision": "Keep two jobs, like for like: job_accrue_flight_points and job_load_points_ledger. They have different schedules, parameters (run date vs batch id) and sources. Each writes a separate key range (LEDGER_ID prefixes 'FLT-' and 'PTX-'), so their appends never collide. Both append to the same target table and must not overwrite each other: WRITE_MODE append, never overwrite or partition replace. The table format must allow two concurrent appends. Both jobs must cut over together, because a split would leave the ledger, and the POINTS_BALANCE MERGE that reads all of it, on two platforms.",
+      "decision": "Keep two jobs, one per procedure (like_for_like): job_points_ledger_flight_accrual and job_points_ledger_partner_txn. They have different parameters (P_RUN_DATE vs P_BATCH_ID), different inputs and different Azkaban dependencies, so merging them would couple two schedules that run independently today. Both append to the same output table; their LEDGER_ID prefixes ('FLT-' and 'PTX-') do not overlap, so neither job's anti-join can suppress the other's rows. The output table must accept appends from two jobs that may run at the same time. At cutover both Teradata producers must stop writing the ledger on the same day, or the two copies will diverge.",
       "evidence": [
-        "discovery:other_producers",
-        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql:16-18",
-        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql:32-34",
-        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql:57-67"
+        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql:16-46",
+        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql:32-52",
+        "teradata-informatica-repo@10c3516:azkaban/sp_accrue_flight_points.job:1-3",
+        "teradata-informatica-repo@10c3516:azkaban/sp_load_points_ledger.job:1-3"
       ]
     },
     {
       "flag": "incremental",
-      "decision": "Both producers append only the rows whose LEDGER_ID is not already in the ledger, using NOT EXISTS. Each job reads the current target and runs a left anti-join on lower(rtrim(target.LEDGER_ID)) = lower(rtrim(prefix || source id)), then appends. Rule: like for like, with no dropDuplicates. NOT EXISTS checks only rows already in the table, so duplicate source keys within one run are all inserted, and the job must do the same. The full ledger history must be in the target before the first PySpark run, otherwise the anti-join re-inserts history and POINTS_BALANCE is wrong. Reruns for the same date or batch are idempotent, and the PySpark job must stay so.",
+      "decision": "Both producers are insert-only with NOT EXISTS on LEDGER_ID against the existing ledger. Each job must read the current ledger and use a left_anti join on lower(rtrim(LEDGER_ID)) = lower(rtrim(prefix || source id)), then write in append mode (no overwrite and no MERGE). The anti-join is only against rows that existed before the run: duplicates within one run are NOT removed (the table is MULTISET with a non-unique PI on MEMBER_ID), so the job must not add dropDuplicates. Reruns of the same run date or batch are no-ops for rows already loaded. The initial load must copy the full Teradata ledger history, because history cannot be rebuilt (the landing batch and booking day windows have moved on).",
       "evidence": [
-        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql:42-46",
-        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql:48-52",
-        "teradata-informatica-repo@10c3516:ddl/loyalty_and_mart_tables.sql:40-49",
-        "discovery:mapping.table_context"
+        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql:40-46",
+        "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql:46-52",
+        "teradata-informatica-repo@10c3516:ddl/loyalty_and_mart_tables.sql:40-49"
       ]
     }
   ],
   "reasons": [
-    "The table is in use. SP_LOAD_POINTS_LEDGER rebuilds DM_LOYALTY.POINTS_BALANCE from the whole ledger every run, so the table cannot be retired. It has real logic (tier multiplier, sign rules, anti-join), so it cannot be rehosted as data only. Disposition: REPLACE.",
-    "Like for like rather than consolidated: the two procedures run as separate Azkaban jobs with different dependencies (check_booking_item and check_member_tier_hist vs sp_load_member) and different parameters (P_RUN_DATE vs P_BATCH_ID). They share no sources and write disjoint LEDGER_ID ranges, so merging them would couple two schedules for no gain.",
-    "SP_LOAD_POINTS_LEDGER also owns DM_LOYALTY.POINTS_BALANCE. A one-job-per-procedure conversion keeps the ledger append and the balance MERGE in order inside job_load_points_ledger.",
-    "All 16 scanned mapping rules match the code line for line; nothing needed correcting."
+    "The table is in use: SP_LOAD_POINTS_LEDGER reads the whole ledger to MERGE DM_LOYALTY.POINTS_BALANCE (discovery consumers), so RETIRE does not apply.",
+    "Both producers hold logic to convert (tier lookup with QUALIFY, points multiplier, BURN sign, anti-join), so REHOST does not apply, and nothing in the code needs Teradata-only features, so KEEP does not apply.",
+    "like_for_like: the two producers are separate procedures with separate parameters and Azkaban jobs (sp_accrue_flight_points waits on check_booking_item and check_member_tier_hist; sp_load_points_ledger waits on sp_load_member), and their row sets do not overlap (LEDGER_ID prefixes FLT- / PTX-), so a job per procedure keeps today's timing and needs no new coordination.",
+    "All 16 mapping rows match the code, so the scan's column mapping can be used as is."
   ],
   "evidence": [
-    "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql:6-11",
+    "discovery:consumers",
+    "discovery:other_producers",
+    "discovery:schedule",
+    "discovery:flags",
+    "discovery:pii",
+    "discovery:runtime_edges",
+    "discovery:columns",
+    "discovery:mapping.table_context",
     "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql:16-46",
     "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql:50-54",
-    "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql:7-12",
     "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql:18-28",
     "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql:32-52",
     "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql:57-77",
     "teradata-informatica-repo@10c3516:procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql:81-85",
-    "teradata-informatica-repo@10c3516:bteq/call_sp_accrue_flight_points.bteq:4-5",
-    "teradata-informatica-repo@10c3516:bteq/call_sp_load_points_ledger.bteq:4-5",
+    "teradata-informatica-repo@10c3516:bteq/call_sp_accrue_flight_points.bteq:1-8",
+    "teradata-informatica-repo@10c3516:bteq/call_sp_load_points_ledger.bteq:1-8",
     "teradata-informatica-repo@10c3516:azkaban/sp_accrue_flight_points.job:1-3",
     "teradata-informatica-repo@10c3516:azkaban/sp_load_points_ledger.job:1-3",
     "teradata-informatica-repo@10c3516:ddl/loyalty_and_mart_tables.sql:17-26",
     "teradata-informatica-repo@10c3516:ddl/loyalty_and_mart_tables.sql:28-38",
     "teradata-informatica-repo@10c3516:ddl/loyalty_and_mart_tables.sql:40-49",
-    "discovery:producer",
-    "discovery:other_producers",
-    "discovery:columns",
-    "discovery:pii",
-    "discovery:consumers",
-    "discovery:runtime_edges",
-    "discovery:statements",
-    "discovery:mapping.table_context"
+    "teradata-informatica-repo@10c3516:ddl/loyalty_and_mart_tables.sql:51-57",
+    "teradata-informatica-repo@10c3516:ddl/booking_tables.sql:4-14",
+    "teradata-informatica-repo@10c3516:ddl/booking_tables.sql:16-21"
   ],
   "gaps": [
-    "Case-insensitive keys (casespecific false): NOT EXISTS on LEDGER_ID (both jobs), join and QUALIFY partition on MEMBER_ID (accrue), join on MEMBER_ID (load), and IS_CURRENT = 'Y' and the TIER_CODE CASE comparisons. All must compare lower(rtrim(col)) or upper(trim()) on both sides. The output keeps the original values.",
-    "CHAR padding: TIER_CODE is CHAR(10) and IS_CURRENT is CHAR(1). Trim before comparing. LEDGER_ID concatenates VARCHAR sources only, so no padding enters the key.",
-    "PII: MEMBER_ID (discovery.pii) is written by both jobs and must not be printed or logged, including in test failure output and row-count logs.",
-    "runtime_edges is empty, but the code shows an ordering edge. The POINTS_BALANCE MERGE in SP_LOAD_POINTS_LEDGER reads the whole ledger, including the FLT- rows, yet Azkaban has no dependency between sp_load_points_ledger and sp_accrue_flight_points. Whether a day's flight points reach the balance depends on which job finishes first. A human decides: keep this unordered (like for like) or add a dependency at cutover. Both Azkaban jobs are retired at cutover, together.",
-    "Error handling: SP_LOAD_POINTS_LEDGER has an EXIT HANDLER FOR SQLEXCEPTION that logs FAILED and sets P_ROW_COUNT = -1. The procedure then appears to end without raising an error, so the BTEQ .IF ERRORCODE check and Azkaban may report success. A PySpark job fails loudly instead. Known trigger: a NULL TXN_TS in the batch makes CAST(TXN_TS AS DATE) NULL, which breaks the NOT NULL rule on TXN_DATE, and the whole insert fails. A human decides whether the PySpark job fails, or drops and reports those rows.",
-    "No dynamic SQL, cursors, loops or volatile tables. QUALIFY ROW_NUMBER (accrue): ORDER BY EFFECTIVE_DT DESC, LOAD_TS DESC can tie for one member, and then Teradata picks the tier arbitrarily. The job needs a deterministic tie-breaker, and the tier it picks on a tie may differ from Teradata's. A MERGE is present but writes DM_LOYALTY.POINTS_BALANCE, not this table.",
-    "Within-run duplicates are not removed: the target is MULTISET, and NOT EXISTS checks only existing rows. Duplicate BOOKING_ITEM_IDs, duplicate TXN_IDs in one batch, or more than one IS_CURRENT = 'Y' row per member in ADS_DOMAIN.MEMBER (a MULTISET table, nothing enforces it) all produce duplicate ledger rows. The job must reproduce this, not fix it silently. Whether such duplicates exist today was not checked.",
-    "Dates and numbers: P_RUN_DATE - 1 becomes date_sub(run_date, 1), with run_date passed as a parameter. CAST(TXN_TS AS DATE) must not shift time zones; set the session time zone or use timestamp without zone. FARE_AMOUNT DECIMAL(12,2) x multiplier must use DECIMAL literals (3.0, 2.0, 1.5, 1.0), not doubles, and be cast to INTEGER with truncation. Test fractional cases such as 1.5 x 0.99. On overflow Teradata raises an error, while non-ANSI Spark returns NULL or wraps. The header says 'fare in base currency', but the code applies no FX conversion, and like for like keeps it that way.",
-    "NULL handling: NULL TIER_CODE gives multiplier 1.0; NULL FARE_AMOUNT gives NULL POINTS; NULL TXN_TYPE gives positive points and NULL TXN_TYPE in the output; NULL PARTNER_CODE gives 'LOYALTY', but '' stays ''.",
-    "table_context: all four entries must be carried into the jobs. Accrue: the LEFT JOIN to the latest tier, MEMBER_ID NOT NULL, FLIGHT_DATE = run_date - 1, and the FLT- anti-join. Load: the INNER JOIN to current MEMBER, BATCH_ID = batch_id, POINTS NOT NULL, and the PTX- anti-join.",
-    "Cutover data: the full Teradata ledger history must be loaded into the target before the first PySpark run (see the incremental decision). The source of BATCH_ID for job_load_points_ledger (the ${BATCH_ID} variable in Azkaban) was not found in the code, and sp_load_points_ledger does not wait on the Informatica landing load of POINTS_TXN_RAW. The new scheduler needs both settled.",
-    "LOAD_TS is the load time and never equals the baseline. The validator must propose how to compare it, and a human approves.",
-    "Discovery gaps for an engineer (scanner problems, not /correct). (1) discovery.statements lists only SP_ACCRUE_FLIGHT_POINTS statements and leaves out SP_LOAD_POINTS_LEDGER's INSERT (32-52), MERGE (57-77), EXIT HANDLER (18-28) and log inserts. (2) discovery.consumers lists only proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER, which is a producer reading its own target. The real downstream table, DM_LOYALTY.POINTS_BALANCE (through the MERGE at 57-77), is not shown. (3) The task file entry for proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER has no type. No discovery fact (reads, PII, loaders, sources) is wrong, so nothing needs /correct."
+    "Case-insensitive keys: MEMBER_ID join (accrual LEFT JOIN to tier, partner INNER JOIN to MEMBER), the QUALIFY PARTITION BY MEMBER_ID, both NOT EXISTS on LEDGER_ID and m.IS_CURRENT = 'Y' are on NOT CASESPECIFIC columns; each must compare lower(rtrim(col)) on both sides, including the window partition key, while writing the original values (procedures SP_ACCRUE_FLIGHT_POINTS 34-45, SP_LOAD_POINTS_LEDGER 43-51).",
+    "CASE TRIM(t.TIER_CODE) WHEN 'PLATINUM'/'GOLD'/'SILVER' compares a NOT CASESPECIFIC CHAR(10) column, so 'gold' or 'Gold ' would match in Teradata; the job must compare lower(rtrim(TIER_CODE)) with lower-case literals, or members with mixed-case tiers will get multiplier 1.0 (SP_ACCRUE_FLIGHT_POINTS 22-27).",
+    "CHAR(n): IS_CURRENT CHAR(1) and TIER_CODE CHAR(10) are compared to literals; rtrim before comparing. No CHAR column is concatenated into an output.",
+    "PII: MEMBER_ID is written to the output and is the join key; it must not be printed or logged by either job or its tests' output.",
+    "runtime_edges is empty, but SP_LOAD_POINTS_LEDGER also MERGEs DM_LOYALTY.POINTS_BALANCE from the full ledger right after its insert (57-77). When the ledger moves to PySpark, that MERGE would read a ledger Teradata no longer updates: POINTS_BALANCE must be cut over at the same time or its build re-pointed at the new ledger. A person must decide which, in the POINTS_BALANCE analysis.",
+    "Ordering: sp_load_points_ledger does not wait on sp_accrue_flight_points, so whether a day's flight accruals are in the balance depends on which job finishes first. The new schedule must keep or deliberately fix this; it should not change by accident.",
+    "Error handling: SP_LOAD_POINTS_LEDGER has an EXIT HANDLER FOR SQLEXCEPTION that logs FAILED and returns P_ROW_COUNT = -1 instead of raising (18-28), so the BTEQ call probably ends with errorcode 0 and Azkaban sees success; SP_ACCRUE_FLIGHT_POINTS has no handler and fails the job. A PySpark failure will fail the Azkaban/Spark run for the partner load too; the owner must confirm this change is wanted, and that run logging to ETL_CTRL.JOB_RUN_LOG is taken over by the platform.",
+    "NULL into NOT NULL: TXN_TS is nullable but TXN_DATE is NOT NULL, so one NULL TXN_TS makes the whole Teradata partner insert fail (and be swallowed by the handler), loading zero rows for that batch. Spark will not reject it; the job must check for this and fail the run, not write NULL TXN_DATE or silently drop the row. A person should say which behaviour is wanted.",
+    "Rounding/overflow: CAST(DECIMAL(12,2) x 1.5/2.0/3.0 AS INTEGER) must truncate the fraction as Teradata does (verify with a test such as fare 10.75 x 1.5 = 16.125 -> 16, and a negative fare); a product above 2147483647 raises an error in Teradata but would be NULL or wrap in Spark without ANSI mode. Cast the multiplied value to an explicit decimal before the integer cast.",
+    "Dates/timestamps: P_RUN_DATE - 1 and EFFECTIVE_DT <= P_RUN_DATE must use the run date parameter, never current_date(); CAST(TXN_TS AS DATE) must not shift with the Spark session time zone (read TXN_TS as a zone-less timestamp or fix the session time zone); LOAD_TS is CURRENT_TIMESTAMP(0) (whole seconds) and will differ from Teradata on every row, so reconciliation must handle it in a way a person approves.",
+    "QUALIFY tie: ROW_NUMBER ORDER BY EFFECTIVE_DT DESC, LOAD_TS DESC is not unique if a member has two tier rows with the same date and load time (or NULL LOAD_TS, which sorts last in both systems); Teradata then picks one at random. Adding a tie-breaker makes the job repeatable but may differ from Teradata on such members; a person should choose the tie-breaker.",
+    "Fan-out: the partner insert joins ADS_DOMAIN.MEMBER on MEMBER_ID with IS_CURRENT = 'Y'; if a member has more than one current row (or IDs differing only in case), the transaction is inserted more than once in Teradata. The job should reproduce this, not dedupe; worth a data check before cutover.",
+    "table_context: all four entries (accrual LEFT JOIN, accrual WHERE with NOT EXISTS, partner INNER JOIN with IS_CURRENT, partner WHERE with BATCH_ID, POINTS NOT NULL and NOT EXISTS) plus the tier subquery filter and QUALIFY must all be carried into the jobs; the accrual join is LEFT (no tier gives multiplier 1.0, not a dropped row).",
+    "No dynamic SQL, cursors, loops or volatile tables in either producer. The only MERGE is into POINTS_BALANCE (out of scope for this table, see above).",
+    "Business check: the procedure header says points are on 'fare in base currency' but the code multiplies FARE_AMOUNT directly with no FX conversion; the owner should confirm FARE_AMOUNT is already in base currency (behaviour will be reproduced as is).",
+    "No usage telemetry is in discovery, so readers outside the code (reports, ad hoc queries) are unknown."
   ],
   "needs_human": true,
   "notes_applied": [],

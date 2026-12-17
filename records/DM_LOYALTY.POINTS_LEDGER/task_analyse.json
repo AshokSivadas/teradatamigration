@@ -1,7 +1,7 @@
 {
   "table": "DM_LOYALTY.POINTS_LEDGER",
   "discovery": "/home/claude/teradatamigration/records/DM_LOYALTY.POINTS_LEDGER/discovery.json",
-  "discovery_hash": "sha256:aff33a545dc2590da80e985c8e4a08f10a225fbda7ab466e0521c108aebe2fc1",
+  "discovery_hash": "sha256:d2648d5331eecc98831f87a2a449adbac48323e77b534080b259690c3df1625d",
   "write_to": "/home/claude/teradatamigration/records/DM_LOYALTY.POINTS_LEDGER/analysis.json",
   "notes": [],
   "producers": [
@@ -25,6 +25,7 @@
     },
     {
       "id": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+      "type": "stored_procedure",
       "repo": "teradata-informatica-repo",
       "file": "procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql",
       "chain": [
@@ -60,7 +61,7 @@
   ],
   "template": {
     "object_id": "DM_LOYALTY.POINTS_LEDGER",
-    "discovery_hash": "sha256:aff33a545dc2590da80e985c8e4a08f10a225fbda7ab466e0521c108aebe2fc1",
+    "discovery_hash": "sha256:d2648d5331eecc98831f87a2a449adbac48323e77b534080b259690c3df1625d",
     "summary": "",
     "disposition": "",
     "approach": "",
