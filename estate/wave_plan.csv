@@ -1,0 +1,18 @@
+proposed_wave,table,level,producer_type,producer,depends_on,attention,flags,note
+1,LANDING.BOOKING_CANCEL_RAW,1,informatica,infa:LANDING.m_LND_BOOKING_ITEM,,,,
+1,LANDING.BOOKING_ITEM_RAW,1,informatica,infa:LANDING.m_LND_BOOKING_ITEM,,,,
+1,LANDING.MEMBER_RAW,1,informatica,infa:LANDING.m_LND_MEMBER,,,,
+1,LANDING.MEMBER_TIER_RAW,1,informatica,infa:LANDING.m_LND_MEMBER_TIER,,,,
+1,LANDING.POINTS_TXN_RAW,1,informatica,infa:LANDING.m_LND_POINTS_TXN,,,,
+2,ADS_DOMAIN.MEMBER,2,stored_procedure,proc:ADS_DOMAIN.SP_LOAD_MEMBER,LANDING.MEMBER_RAW,,,
+2,ADS_DOMAIN.MEMBER_TIER_HIST,2,stored_procedure,proc:ADS_DOMAIN.SP_LOAD_MEMBER_TIER_HIST,LANDING.MEMBER_TIER_RAW,,,
+2,DM_ORDER.BOOKING_ITEM,2,stored_procedure,proc:DM_ORDER.SP_LOAD_BOOKING_ITEM,LANDING.BOOKING_CANCEL_RAW;LANDING.BOOKING_ITEM_RAW,dynamic_sql_in_producer,dynamic_sql_in_producer,reads tables not migrated (replicate during parallel run): REF.FX_RATE
+2,ETL_CTRL.DQ_REJECT,2,stored_procedure,proc:DM_ORDER.SP_LOAD_BOOKING_ITEM,LANDING.BOOKING_ITEM_RAW,dynamic_sql_in_producer,no_consumer;dynamic_sql_in_producer,"reads tables not migrated (replicate during parallel run): REF.FX_RATE; no consumer in the code: check who reads it (BI, extracts) before migrating"
+3,DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR,3,bteq,script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq,ADS_DOMAIN.MEMBER_TIER_HIST;DM_ORDER.BOOKING_ITEM,,,
+3,DM_LOYALTY.POINTS_LEDGER,3,stored_procedure,proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS,ADS_DOMAIN.MEMBER_TIER_HIST;DM_ORDER.BOOKING_ITEM,multiple_producers,multiple_producers;incremental,
+4,DM_LOYALTY.POINTS_BALANCE,4,stored_procedure,proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER,DM_LOYALTY.POINTS_LEDGER,,,
+4,DM_MART.ROUTE_REVENUE_DAILY,4,bteq,script:teradata-informatica-repo:bteq/route_revenue_daily.bteq,DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR,,no_consumer,"no consumer in the code: check who reads it (BI, extracts) before migrating"
+5,DM_MART.MEMBER_360,5,stored_procedure,proc:DM_MART.SP_BUILD_MEMBER_360,ADS_DOMAIN.MEMBER;DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR;DM_LOYALTY.POINTS_BALANCE,,,
+6,DM_MART.MEMBER_SEGMENT,6,bteq,script:teradata-informatica-repo:bteq/member_segment.bteq,DM_MART.MEMBER_360,,,
+7,DM_MART.V_MEMBER_360_ACTIVE,7,other,view:DM_MART.V_MEMBER_360_ACTIVE,DM_MART.MEMBER_360;DM_MART.MEMBER_SEGMENT,,no_consumer,"view: recreate after its base tables; no consumer in the code: check who reads it (BI, extracts) before migrating"
+RETIRE?,DM_ARCHIVE.BOOKING_ITEM_2019,3,bteq,script:teradata-informatica-repo:bteq/legacy/archive_booking_2019.bteq,DM_ORDER.BOOKING_ITEM,,no_consumer;not_scheduled,no job runs its code: confirm with usage (DBQL) before retiring

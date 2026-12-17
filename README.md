@@ -13,6 +13,8 @@ first clean reconciliation run. See [sample/RUN_LOG.md](sample/RUN_LOG.md).
 mig/                     coordinator and tools
   cli.py                 the mig commands (step order, gates, decisions)
   correct.py             mig correct: checked, previewed changes to overrides/overrides.yaml
+  analysis.py            the analyse task and the record-analysis checks
+  plan.py                mig plan: proposed migration waves
   scanner/               estate scan: every repo in config.yaml -> one lineage graph
     estate.py            inventory, graph, levels, flags, records, diff
     mapping.py           column mapping (source-to-target) for BTEQ and procedures
@@ -26,9 +28,11 @@ mig/                     coordinator and tools
   evidence.py            checks every citation exists at its commit
   reconcile.py           compares old and new outputs (PySpark)
   hashing.py             fingerprints
+CLAUDE.md                project rules Claude Code loads in this repository
 schemas/                 discovery and analysis record formats
 .claude/agents/          designer.md, converter.md, reviewer.md
-.claude/commands/        /analyse, /convert, /review
+.claude/commands/        /convert, /review
+.claude/skills/analyse/SKILL.md               /analyse: task, designer agent, record-analysis
 .claude/skills/teradata-to-pyspark/SKILL.md   shared conversion rules
 .claude/skills/scan/SKILL.md                  /scan: run the estate scan and explain it
 .claude/skills/register/SKILL.md              /register: put scanned tables into the workflow
@@ -53,7 +57,7 @@ python -m venv .venv
 source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 git clone https://github.com/AshokSivadas/teradata-informatica-repo ../teradata-informatica-repo
-python -m pytest -q tests output     # 65 tests; Spark tests need Java
+python -m pytest -q tests output     # 72 tests; Spark tests need Java
 ```
 
 ## Migrate one table
@@ -61,9 +65,12 @@ python -m pytest -q tests output     # 65 tests; Spark tests need Java
 ```bash
 python -m mig init
 python -m mig scan --as <you> [--table <TABLE>]   # in Claude Code: /scan [<TABLE>]
+python -m mig plan                            # proposed waves -> estate/wave_plan.csv
 python -m mig register <TABLE> [<TABLE> ...] --wave 1   # in Claude Code: /register <TABLE> --wave 1
-python -m mig analyse <TABLE>                 # then in Claude Code: /analyse <TABLE>
-python -m mig record-analysis <TABLE>
+#                                               in Claude Code: /analyse <TABLE>  (does the next three)
+python -m mig analyse <TABLE>                 # task for the designer agent
+#                                               designer agent writes records/<TABLE>/analysis.json
+python -m mig record-analysis <TABLE>         # gate: checks and records it
 python -m mig approve <TABLE> --as <owner>    # demo stand-in for SSO
 #                                               in Claude Code: /convert <TABLE>
 python -m mig record-conversion <TABLE>
@@ -105,6 +112,28 @@ apply), and every scan is logged in the `scans` table of `state.db`. A loader fo
 code (add its repo to `config.yaml`) or in `overrides/overrides.yaml`; the next scan picks it up.
 Optional inputs: `--columns-csv` (DBC.ColumnsV), `--usage-csv`, `--dbql-csv` (tables written per DBQL,
 flags tables written in Teradata whose loader is not in the code).
+
+### Analyse
+
+`mig analyse <TABLE>` writes `records/<TABLE>/task_analyse.json`: the producers, the flags, the number of
+mapping rows, the commit to cite, the gap checklist and a template that already lists everything that
+must be answered. The designer agent fills it in `records/<TABLE>/analysis.json`:
+
+| Section | One entry for | Values |
+| --- | --- | --- |
+| `producers` | every producer of the table | `convert`, `merge_into_job`, `replace_with_framework`, `retire`, `rehost`, `keep`, plus the PySpark job name |
+| `mapping_review` | every row of the column mapping | `confirmed`, `corrected` (with the right rule and evidence), `unresolved` |
+| `flag_decisions` | every flag | what the flag means for this table and what to do about it |
+
+`record-analysis` refuses an analysis that: does not match `schemas/analysis.schema.json`; was made from
+an older `discovery.json` (`discovery_hash`); leaves a producer, mapping row or flag unanswered or a
+mapping `pending`; corrects a mapping without the rule and evidence; has gaps, an unresolved mapping or
+confidence below 0.8 without `needs_human: true`; or cites a line that does not exist at that commit.
+
+`mig plan` proposes waves: each table goes one wave after the latest of the tables it reads that are
+also migrated; tables no job runs are retire candidates; tables read by nothing in the code get a note
+to check BI usage; tables that need early attention (dynamic SQL, several producers, unresolved mapping)
+are marked. People decide the waves.
 
 ### Corrections and the register gate
 

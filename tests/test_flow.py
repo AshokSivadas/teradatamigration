@@ -44,26 +44,36 @@ def ws(tmp_path, monkeypatch):
         "owners:\n  DM_DOMAIN: loyalty.owner\nclean_runs_required: 2\n")
     monkeypatch.chdir(work)
     main(["init"])
-    main(["register", f"records/{TABLE}/discovery.json", "--wave", "1"])
+    main(["register", f"records/{TABLE}/discovery.json", "--wave", "1"])   # the fixture is a scan record
     return {"work": work, "commit": commit}
 
 
 def write_analysis(ws, **changes):
-    a = {
-        "object_id": TABLE,
+    """Play the Designer: fill the template that `mig analyse` put in the task file."""
+    d = ws["work"] / "records" / TABLE
+    task = json.loads((d / "task_analyse.json").read_text())
+    cite = f"td-etl-scripts@{ws['commit']}:DATS/domain/booking_item_member_attr.bteq:12-61"
+    a = task["template"]
+    a.update({
         "summary": "One row per booking item from the last 400 days, with the member's latest tier.",
         "disposition": "REPLACE",
         "approach": "like_for_like",
         "confidence": 0.85,
         "reasons": ["Consumers read the lakehouse copy"],
-        "evidence": [f"td-etl-scripts@{ws['commit']}:DATS/domain/booking_item_member_attr.bteq:12-61"],
+        "evidence": [cite],
         "gaps": ["MEMBER_ID join is case-insensitive in Teradata"],
         "needs_human": True,
-        "authored_by": "agent",
-    }
+        "notes_applied": task["notes"],
+    })
+    for p in a["producers"]:
+        p.update({"action": "convert", "job": "job_booking_item_member_attr",
+                  "notes": "the BTEQ insert that builds the table", "evidence": [cite]})
+    for r in a["mapping_review"]:
+        r.update({"verdict": "confirmed", "evidence": [cite]})
+    for f in a["flag_decisions"]:
+        f.update({"decision": "handled in the conversion as described in the gaps", "evidence": ["discovery:flags"]})
     a.update(changes)
-    p = ws["work"] / "records" / TABLE / "analysis.json"
-    p.write_text(json.dumps(a, indent=2))
+    (d / "analysis.json").write_text(json.dumps(a, indent=2))
 
 
 def stage():
@@ -140,3 +150,63 @@ def test_rescan_with_change_resets_stage(ws):
     new.write_text(json.dumps(d))
     main(["register", str(new)])
     assert stage() == "discovered"
+
+
+@pytest.mark.parametrize("change, message", [
+    ({"discovery_hash": "sha256:" + "0" * 64}, "discovery changed after the task"),
+    ({"producers": [{"producer": "proc:SOMETHING.ELSE", "action": "convert", "job": "j",
+                     "notes": "not a producer of this table", "evidence": ["discovery:producer"]}]},
+     "producers without an action"),
+    ({"flag_decisions": [{"flag": "cycle", "decision": "there is no cycle here", "evidence": []}]},
+     "decisions for flags discovery does not have"),
+    ({"needs_human": False}, "needs_human must be true"),
+])
+def test_analysis_gate_refuses(ws, capsys, change, message):
+    main(["analyse", TABLE])
+    write_analysis(ws, **change)
+    assert refused(["record-analysis", TABLE])
+    assert message in capsys.readouterr().err
+
+
+def test_analysis_gate_mapping_rules(ws, capsys):
+    main(["analyse", TABLE])
+    write_analysis(ws)
+    p = ws["work"] / "records" / TABLE / "analysis.json"
+    a = json.loads(p.read_text())
+    a["mapping_review"][0]["verdict"] = "pending"
+    a["mapping_review"][1].update({"verdict": "corrected", "evidence": []})
+    a["mapping_review"] = a["mapping_review"][:-1]                      # one row left out
+    p.write_text(json.dumps(a))
+    assert refused(["record-analysis", TABLE])
+    err = capsys.readouterr().err
+    assert "is still pending" in err and "give the correct 'rule' and evidence" in err
+    assert "mapping rows without a verdict" in err
+
+
+def test_plan_proposes_waves_in_dependency_order(tmp_path, monkeypatch, capsys):
+    import yaml
+    shutil.copytree(REPO / "sample/teradata", tmp_path / "td")
+    (tmp_path / "config.yaml").write_text(yaml.safe_dump({"repos": {"td": {"path": "td"}}}))
+    monkeypatch.chdir(tmp_path)
+    main(["init"]); main(["scan", "--as", "t"]); main(["plan"])
+    import csv
+    rows = {r["table"]: r for r in csv.DictReader(open("estate/wave_plan.csv"))}
+    assert rows["LANDING.BOOKING_ITEM_RAW"]["proposed_wave"] == "1"
+    assert rows["DM_ORDER.BOOKING_ITEM"]["proposed_wave"] == "2"
+    assert rows["DM_MART.MEMBER_SEGMENT"]["proposed_wave"] == "6"
+    assert rows["DM_ARCHIVE.BOOKING_ITEM_2019"]["proposed_wave"] == "RETIRE?"           # no job runs it
+    assert rows["DM_MART.ROUTE_REVENUE_DAILY"]["proposed_wave"] == "4"                 # no consumer is a note only
+    assert "check who reads it" in rows["DM_MART.ROUTE_REVENUE_DAILY"]["note"]
+    assert "REF.FX_RATE" in rows["DM_ORDER.BOOKING_ITEM"]["note"]                      # replicate during parallel run
+
+
+def test_missing_flag_decision_refused(ws, capsys):
+    d = ws["work"] / "records" / TABLE / "discovery.json"
+    rec = json.loads(d.read_text())
+    rec["flags"] = ["no_consumer"]                       # a record whose table has a flag
+    (ws["work"] / "flagged.json").write_text(json.dumps({k: v for k, v in rec.items() if k != "input_hash"}))
+    main(["register", "flagged.json"])
+    main(["analyse", TABLE])
+    write_analysis(ws, flag_decisions=[])
+    assert refused(["record-analysis", TABLE])
+    assert "flags without a decision: no_consumer" in capsys.readouterr().err

@@ -1,17 +1,73 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Analysis record",
+  "title": "Analysis record (analysis.json), written by the designer and checked by mig record-analysis",
   "type": "object",
-  "required": ["object_id", "summary", "disposition", "confidence", "reasons", "evidence", "gaps", "needs_human"],
+  "required": ["object_id", "discovery_hash", "summary", "disposition", "approach", "confidence",
+               "producers", "mapping_review", "flag_decisions", "reasons", "evidence", "gaps", "needs_human"],
   "additionalProperties": false,
+  "$defs": {
+    "citation": {
+      "type": "string",
+      "pattern": "^([A-Za-z0-9_.-]+@[0-9a-f]{7,40}:[^:]+:[0-9]+-[0-9]+|telemetry:.+|discovery:.+)$"
+    },
+    "citations": {"type": "array", "items": {"$ref": "#/$defs/citation"}}
+  },
   "properties": {
     "object_id": {"type": "string", "pattern": "^[A-Za-z0-9_]+\\.[A-Za-z0-9_]+$"},
-    "summary": {"type": "string", "minLength": 20, "maxLength": 600},
+    "discovery_hash": {"type": "string", "pattern": "^sha256:"},
+    "summary": {"type": "string", "minLength": 20, "maxLength": 800},
     "disposition": {"enum": ["REPLACE", "RETIRE", "REHOST", "KEEP"]},
     "approach": {"enum": ["like_for_like", "consolidated", "not_applicable"]},
     "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+    "producers": {
+      "description": "One entry for every producer in discovery.json (producer and other_producers).",
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["producer", "action", "notes", "evidence"],
+        "additionalProperties": false,
+        "properties": {
+          "producer": {"type": "string"},
+          "action": {"enum": ["convert", "merge_into_job", "replace_with_framework", "retire", "rehost", "keep"]},
+          "job": {"type": "string", "description": "Name of the PySpark job this producer becomes part of"},
+          "notes": {"type": "string", "minLength": 10},
+          "evidence": {"$ref": "#/$defs/citations"}
+        }
+      }
+    },
+    "mapping_review": {
+      "description": "One entry for every row of discovery.json mapping.columns (column and producer).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["target_column", "producer", "verdict", "evidence"],
+        "additionalProperties": false,
+        "properties": {
+          "target_column": {"type": "string"},
+          "producer": {"type": ["string", "null"]},
+          "verdict": {"enum": ["confirmed", "corrected", "unresolved", "pending"]},
+          "rule": {"type": "string", "description": "The correct rule, required when verdict is corrected"},
+          "note": {"type": "string"},
+          "evidence": {"$ref": "#/$defs/citations"}
+        }
+      }
+    },
+    "flag_decisions": {
+      "description": "One entry for every flag in discovery.json.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["flag", "decision", "evidence"],
+        "additionalProperties": false,
+        "properties": {
+          "flag": {"type": "string"},
+          "decision": {"type": "string", "minLength": 10},
+          "evidence": {"$ref": "#/$defs/citations"}
+        }
+      }
+    },
     "reasons": {"type": "array", "minItems": 1, "items": {"type": "string"}},
-    "evidence": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+    "evidence": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/citation"}},
     "gaps": {"type": "array", "items": {"type": "string"}},
     "needs_human": {"type": "boolean"},
     "notes_applied": {"type": "array", "items": {"type": "string"}},

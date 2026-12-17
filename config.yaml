@@ -18,6 +18,11 @@ repos:
 owners:
   DM_DOMAIN: loyalty.owner
   DM_ORDER: sales.owner
+  DM_LOYALTY: loyalty.owner
+  DM_MART: marketing.owner
+  ADS_DOMAIN: loyalty.owner
+  LANDING: data.platform.owner
+  DM_ARCHIVE: data.platform.owner
 
 # Clean reconciliation runs in a row required before a table counts as reconciled
 clean_runs_required: 10

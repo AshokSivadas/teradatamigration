@@ -1,7 +1,7 @@
 """Checks that every evidence citation in an analysis points to lines that exist.
 
 Citation format (file evidence):   <repo>@<commit>:<path>:<start>-<end>
-Other evidence (not checked here):  telemetry:<...>  or  manual:<...>
+Other evidence (not checked here):  telemetry:<...>, manual:<...>, or discovery:<field> (a field of discovery.json)
 
 Repositories are mapped to local clones in config.yaml, e.g.
   repos:
@@ -39,7 +39,7 @@ def check(evidence: list[str], repos: dict) -> list[str]:
     """Return a list of problems; an empty list means every citation checks out."""
     problems: list[str] = []
     for item in evidence:
-        if item.startswith(("telemetry:", "manual:")):
+        if item.startswith(("telemetry:", "manual:", "discovery:")):
             continue
         c = parse(item)
         if c is None:

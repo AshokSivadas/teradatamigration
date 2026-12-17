@@ -1,0 +1,183 @@
+{
+  "table": "DM_LOYALTY.POINTS_LEDGER",
+  "discovery": "/home/claude/teradatamigration/records/DM_LOYALTY.POINTS_LEDGER/discovery.json",
+  "discovery_hash": "sha256:cb2419d73e1307ab37e64ee623284478f4ac3398f5154945ca788be94f26b9c6",
+  "write_to": "/home/claude/teradatamigration/records/DM_LOYALTY.POINTS_LEDGER/analysis.json",
+  "notes": [
+    "This repository has no td_eq helper and no fixed Iceberg target. Describe case-insensitive matching the way .claude/skills/teradata-to-pyspark/SKILL.md does (compare normalised keys, e.g. lower(rtrim(col)), never a raw equality), and describe the target only as the configured output table."
+  ],
+  "producers": [
+    {
+      "id": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+      "type": "stored_procedure",
+      "repo": "teradata-informatica-repo",
+      "file": "procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql",
+      "chain": [
+        "teradata-informatica-repo:azkaban/sp_accrue_flight_points.job",
+        "teradata-informatica-repo:bteq/call_sp_accrue_flight_points.bteq",
+        "teradata-informatica-repo:procedures/DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS.sql"
+      ]
+    },
+    {
+      "id": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+      "repo": "teradata-informatica-repo",
+      "file": "procedures/DM_LOYALTY.SP_LOAD_POINTS_LEDGER.sql"
+    }
+  ],
+  "cite_with": {
+    "teradata-informatica-repo": "10c3516"
+  },
+  "flags": [
+    "multiple_producers",
+    "incremental"
+  ],
+  "mapping_rows": 16,
+  "unresolved_columns": [],
+  "gap_checklist": [
+    "columns with casespecific false used in joins, filters, GROUP BY or MERGE keys",
+    "CHAR(n) columns compared or concatenated (trailing spaces)",
+    "columns listed in pii",
+    "every runtime_edges entry (jobs to retire or re-point at cutover)",
+    "dynamic SQL, cursors, loops, error handlers, volatile tables, QUALIFY, MERGE",
+    "date, timestamp, rounding, integer division and NULL handling",
+    "every table_context entry (joins, filters, dedup) is carried into the job"
+  ],
+  "template": {
+    "object_id": "DM_LOYALTY.POINTS_LEDGER",
+    "discovery_hash": "sha256:cb2419d73e1307ab37e64ee623284478f4ac3398f5154945ca788be94f26b9c6",
+    "summary": "",
+    "disposition": "",
+    "approach": "",
+    "confidence": 0,
+    "producers": [
+      {
+        "producer": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+        "action": "",
+        "notes": "",
+        "evidence": []
+      },
+      {
+        "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+        "action": "",
+        "notes": "",
+        "evidence": []
+      }
+    ],
+    "mapping_review": [
+      {
+        "target_column": "LEDGER_ID",
+        "producer": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+        "verdict": "pending",
+        "evidence": []
+      },
+      {
+        "target_column": "LEDGER_ID",
+        "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+        "verdict": "pending",
+        "evidence": []
+      },
+      {
+        "target_column": "MEMBER_ID",
+        "producer": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+        "verdict": "pending",
+        "evidence": []
+      },
+      {
+        "target_column": "MEMBER_ID",
+        "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+        "verdict": "pending",
+        "evidence": []
+      },
+      {
+        "target_column": "TXN_DATE",
+        "producer": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+        "verdict": "pending",
+        "evidence": []
+      },
+      {
+        "target_column": "TXN_DATE",
+        "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+        "verdict": "pending",
+        "evidence": []
+      },
+      {
+        "target_column": "TXN_TYPE",
+        "producer": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+        "verdict": "pending",
+        "evidence": []
+      },
+      {
+        "target_column": "TXN_TYPE",
+        "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+        "verdict": "pending",
+        "evidence": []
+      },
+      {
+        "target_column": "POINTS",
+        "producer": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+        "verdict": "pending",
+        "evidence": []
+      },
+      {
+        "target_column": "POINTS",
+        "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+        "verdict": "pending",
+        "evidence": []
+      },
+      {
+        "target_column": "SOURCE_SYSTEM",
+        "producer": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+        "verdict": "pending",
+        "evidence": []
+      },
+      {
+        "target_column": "SOURCE_SYSTEM",
+        "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+        "verdict": "pending",
+        "evidence": []
+      },
+      {
+        "target_column": "SOURCE_REF",
+        "producer": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+        "verdict": "pending",
+        "evidence": []
+      },
+      {
+        "target_column": "SOURCE_REF",
+        "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+        "verdict": "pending",
+        "evidence": []
+      },
+      {
+        "target_column": "LOAD_TS",
+        "producer": "proc:DM_LOYALTY.SP_ACCRUE_FLIGHT_POINTS",
+        "verdict": "pending",
+        "evidence": []
+      },
+      {
+        "target_column": "LOAD_TS",
+        "producer": "proc:DM_LOYALTY.SP_LOAD_POINTS_LEDGER",
+        "verdict": "pending",
+        "evidence": []
+      }
+    ],
+    "flag_decisions": [
+      {
+        "flag": "multiple_producers",
+        "decision": "",
+        "evidence": []
+      },
+      {
+        "flag": "incremental",
+        "decision": "",
+        "evidence": []
+      }
+    ],
+    "reasons": [],
+    "evidence": [],
+    "gaps": [],
+    "needs_human": true,
+    "notes_applied": [],
+    "authored_by": "agent"
+  }
+}

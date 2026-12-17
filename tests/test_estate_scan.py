@@ -201,6 +201,9 @@ def test_register_by_table_name_several_at_once(tmp_path, monkeypatch, capsys):
     st = State(tmp_path / "state.db")
     assert {r["object_id"]: (r["stage"], r["wave"]) for r in st.all_status()} == {
         "DM_ORDER.BOOKING_ITEM": ("discovered", 2), "DM_LOYALTY.POINTS_LEDGER": ("discovered", 2)}
+    main(["register", "DM_ORDER.BOOKING_ITEM", "--wave", "3"])   # unchanged record: only the wave moves
+    assert st.stage("DM_ORDER.BOOKING_ITEM") == "discovered"
+    assert {r["object_id"]: r["wave"] for r in st.all_status()}["DM_ORDER.BOOKING_ITEM"] == 3
     with pytest.raises(SystemExit):
         main(["register", "REF.FX_RATE"])                       # no producer: no record
     assert "run /scan first" in capsys.readouterr().err

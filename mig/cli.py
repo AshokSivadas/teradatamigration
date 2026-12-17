@@ -11,6 +11,7 @@ Usage (from the repository root):
   python -m mig scan [--table T] [--as <user>]            # whole estate: graph, levels, flags, records
   python -m mig register <TABLE> [<TABLE> ...] [--wave 1]   # in Claude Code: /register
   python -m mig correct <TABLE> <action> [values] --reason "..." [--apply]   # in Claude Code: /override
+  python -m mig plan                                       # propose waves -> estate/wave_plan.csv
   python -m mig analyse <TABLE> [--note "..."]        # prepares the task; run /analyse in Claude Code
   python -m mig record-analysis <TABLE>                # validates and records the agent's analysis.json
   python -m mig approve <TABLE> --as <user> [--reason "..."]
@@ -120,6 +121,10 @@ def register(src: Path, wave: int | None = None) -> str:
     if target.exists():
         old_hash = json.loads(target.read_text(encoding="utf-8")).get("input_hash")
     if old_hash == record["input_hash"]:
+        if wave is not None:
+            s = state()
+            s.set_stage(table, s.stage(table) or "discovered", wave=wave)   # wave only; the stage stays
+            return f"{table}: unchanged since last registration; wave set to {wave}."
         return f"{table}: unchanged since last registration."
     if src.resolve() != target.resolve() or old_hash is not None:
         save_with_history(target, record)
@@ -143,6 +148,24 @@ def cmd_register(args) -> None:
         rec = json.loads(src.read_text(encoding="utf-8"))
         if rec.get("flags"):
             print(f"  flags for analyse to address: {', '.join(rec['flags'])}")
+
+
+def cmd_plan(args) -> None:
+    from . import plan
+    graph = _root() / "estate" / "graph.json"
+    if not graph.exists():
+        fail("no scan yet: run `python -m mig scan` first")
+    rows = plan.propose(json.loads(graph.read_text(encoding="utf-8")), _records())
+    out = _root() / "estate" / "wave_plan.csv"
+    plan.write(rows, out)
+    waves: dict[str, list[str]] = {}
+    for r in rows:
+        waves.setdefault(r["proposed_wave"], []).append(r["table"] + (f"  [{r['attention']}]" if r["attention"] else ""))
+    for w in sorted(waves, key=lambda x: (not x.isdigit(), int(x) if x.isdigit() else 0)):
+        print(f"Wave {w}:" if w.isdigit() else f"{w}:")
+        for t in waves[w]:
+            print(f"  {t}")
+    print(f"Proposal written to {out.relative_to(_root())}. People decide; register with --wave N.")
 
 
 def cmd_correct(args) -> None:
@@ -255,6 +278,7 @@ def cmd_scan(args) -> None:
 
 
 def cmd_analyse(args) -> None:
+    from . import analysis
     s = state()
     try:
         s.require_stage(args.table, ["discovered", "analysed"])
@@ -265,39 +289,44 @@ def cmd_analyse(args) -> None:
     if current.exists() and json.loads(current.read_text(encoding="utf-8")).get("authored_by") == "human":
         fail("the current analysis was overridden by a person and is locked; "
              "use 'override' to change it, or delete the override deliberately")
-    task = {
-        "table": args.table,
-        "discovery": str(d / "discovery.json"),
-        "write_to": str(d / "analysis.json"),
-        "notes": args.note or [],
-    }
+    disc = json.loads((d / "discovery.json").read_text(encoding="utf-8"))
+    task = analysis.build_task(args.table, disc, str(d / "discovery.json"), str(current), args.note or [])
     (d / "task_analyse.json").write_text(json.dumps(task, indent=2) + "\n", encoding="utf-8")
-    print(f"Task prepared. In Claude Code, run:  /analyse {args.table}")
-    print(f"Then record the result with:        python -m mig record-analysis {args.table}")
+    print(f"Task prepared: {len(task['producers'])} producer(s), {task['mapping_rows']} mapping rows, "
+          f"{len(task['flags'])} flag(s) to answer.")
+    print(f"In Claude Code: /analyse {args.table}   (or the designer agent, then record-analysis)")
 
 
 def cmd_record_analysis(args) -> None:
+    from . import analysis
     s = state()
     try:
         s.require_stage(args.table, ["discovered", "analysed"])
     except GateError as e:
         fail(str(e))
-    path = table_dir(args.table) / "analysis.json"
+    d = table_dir(args.table)
+    path = d / "analysis.json"
     if not path.exists():
         fail(f"{path} not found; the agent has not written it yet")
     a = json.loads(path.read_text(encoding="utf-8"))
     problems = validate(a, "analysis.schema.json")
-    if a.get("object_id") != args.table:
-        problems.append(f"object_id is {a.get('object_id')}, expected {args.table}")
-    problems += evidence.check(a.get("evidence", []), load_config().get("repos") or {})
+    if not problems:
+        disc = json.loads((d / "discovery.json").read_text(encoding="utf-8"))
+        problems = analysis.check(a, disc, args.table, load_config().get("repos") or {})
     if problems:
         fail("analysis rejected:\n  " + "\n  ".join(problems))
     h = hash_file(path)
     s.add_decision(args.table, h, "proposed", actor="designer-agent", actor_role="agent",
                    disposition=a["disposition"])
     s.set_stage(args.table, "analysed")
-    flag = "  NEEDS HUMAN REVIEW (see gaps)" if a["needs_human"] else ""
-    print(f"{args.table}: analysis recorded ({a['disposition']}, confidence {a['confidence']}).{flag}")
+    verdicts: dict[str, int] = {}
+    for r in a["mapping_review"]:
+        verdicts[r["verdict"]] = verdicts.get(r["verdict"], 0) + 1
+    print(f"{args.table}: analysis recorded ({a['disposition']}, {a['approach']}, confidence {a['confidence']}).")
+    print("  mapping: " + ", ".join(f"{k} {v}" for k, v in sorted(verdicts.items()))
+          + f" | flags decided: {len(a['flag_decisions'])} | gaps: {len(a['gaps'])}")
+    if a["needs_human"]:
+        print("  NEEDS HUMAN REVIEW (see gaps)")
     print(f"Owner to approve: {s.owner_of(args.table) or 'no owner mapped for this domain'}")
 
 
@@ -456,6 +485,8 @@ def main(argv: list[str] | None = None) -> None:
     sub = p.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("init").set_defaults(func=cmd_init)
+
+    sub.add_parser("plan", help="propose migration waves (estate/wave_plan.csv)").set_defaults(func=cmd_plan)
 
     sp = sub.add_parser("correct", help="add a correction to overrides/overrides.yaml (preview unless --apply)")
     sp.add_argument("table", nargs="?"); sp.add_argument("action", nargs="?")
