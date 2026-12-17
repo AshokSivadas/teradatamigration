@@ -16,8 +16,9 @@ cmd = json.load(sys.stdin).get("tool_input", {}).get("command", "")
 
 PROTECTED = r"(overrides/|estate/|records/[^/\s]+/(scan\.json|discovery\.json|mapping\.csv|column_lineage\.csv|history/)|state\.db|sample/teradata/|reconciliation\.json|conversion_record\.json)"
 RULES = [
-    (r"\bmig\s+(approve|reject|override)\b",
-     "Approvals, rejections and decision overrides are human-only. Ask the person to run it in their own terminal."),
+    (r"\bmig\s+(approve|reject|override|record-review)\b",
+     "Approvals, rejections, decision overrides and review sign-off are human-only. "
+     "Ask the person to run it in their own terminal."),
     (r"(sed\s+-i|>\s*|tee\s+|rm\s+(-\w+\s+)*|mv\s+|cp\s+[^|;&]*\s|truncate\s+)[^|;&]*" + PROTECTED,
      "That file is written only by a mig command (correct, scan, register, reconcile). Use the command."),
     (r"sqlite3\b.*\bstate\.db\b.*\b(insert|update|delete|drop|alter)\b",

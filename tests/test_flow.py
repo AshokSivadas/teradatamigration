@@ -98,6 +98,27 @@ def write_conversion(ws, columns=None, reads=None, coverage=None, failing=False)
     return out
 
 
+def write_review(ws, **changes):
+    """Play the Reviewer: fill the template from `mig review` with clean verdicts."""
+    d = ws["work"] / "records" / TABLE
+    task = json.loads((d / "task_review.json").read_text())
+    cite = f"td-etl-scripts@{ws['commit']}:DATS/domain/booking_item_member_attr.bteq:12-61"
+    r = task["template"]
+    r["summary"] = "The job matches the Teradata insert column by column; joins and filters carried over."
+    for j in r["jobs"]:
+        j.update({"verdict": "ok", "note": "matches"})
+    for c in r["columns"]:
+        c.update({"verdict": "matches", "source": [cite], "job_lines": f"job_{c['job']}.py:1-3"})
+    for c in r["context"]:
+        c.update({"verdict": "matches", "job_lines": "job_booking_item_member_attr.py:5-6"})
+    for i in r["items"]:
+        i.update({"verdict": "handled", "test": "test_case_insensitive_member_join"})
+    r.update(changes)
+    out = ws["work"] / "output" / "pyspark" / TABLE
+    (out / "review.json").write_text(json.dumps(r, indent=2))
+    return r
+
+
 def stage():
     return State("state.db").stage(TABLE)
 
@@ -316,7 +337,7 @@ def test_every_step_says_whether_a_person_must_act(ws, capsys):
     out = run("record-conversion", TABLE)
     assert "ACTION NEEDED - REVIEW: the engineers must review the conversion and sign it off" in out
 
-    (job_dir / "review.json").write_text(json.dumps({"mismatches": [], "observations": []}))
+    main(["review", TABLE]); write_review(ws)
     out = run("record-review", TABLE, "--as", "an.engineer")
     assert "NEXT STEP (no human decision needed): next parallel-run reconciliation" in out
 
@@ -383,3 +404,65 @@ def test_review_refused_when_code_changed_after_record_conversion(ws, capsys):
     job.write_text(job.read_text() + "\n# edited after the gate\n")
     assert refused(["record-review", TABLE, "--as", "an.engineer"])
     assert "the code changed after record-conversion" in capsys.readouterr().err
+
+
+
+# --------------------------------------------------------------------------- review
+def _converted(ws):
+    _approved(ws)
+    write_conversion(ws)
+    main(["record-conversion", TABLE])
+    main(["review", TABLE])
+
+
+def test_clean_review_is_checked_then_signed_off_by_a_person(ws, capsys):
+    _converted(ws)
+    write_review(ws)
+    capsys.readouterr()
+    main(["check-review", TABLE])
+    out = capsys.readouterr().out
+    assert "ACTION NEEDED - REVIEW SIGN-OFF" in out and stage() == "converted"   # check-review signs nothing
+    main(["record-review", TABLE, "--as", "an.engineer"])
+    assert stage() == "reviewed"
+
+
+def _incomplete(r):
+    r["columns"][0]["verdict"] = "pending"
+    return r["columns"]
+
+
+@pytest.mark.parametrize("edit, message", [
+    (lambda r: _incomplete(r), "verdict must be matches or mismatch"),
+    (lambda r: r["columns"].pop(), "columns not reviewed"),
+    (lambda r: r["columns"][0].update(job_lines="job_booking_item_member_attr.py:1-999"), "is outside"),
+    (lambda r: r["columns"][0].update(source=[]), "cite the Teradata lines"),
+    (lambda r: r["columns"][0].update(verdict="mismatch"), "but 'mismatches' is empty"),
+    (lambda r: r["items"].clear(), "gaps/flags not reviewed: G1"),
+    (lambda r: r.update(conversion_fingerprint="sha256:" + "0" * 64), "the review is of other code"),
+])
+def test_incomplete_review_is_refused(ws, capsys, edit, message):
+    _converted(ws)
+    r = write_review(ws)
+    edit(r)
+    (ws["work"] / "output" / "pyspark" / TABLE / "review.json").write_text(json.dumps(r))
+    assert refused(["check-review", TABLE])
+    assert message in capsys.readouterr().err
+    assert refused(["record-review", TABLE, "--as", "an.engineer"])
+
+
+def test_mismatch_blocks_sign_off_and_sends_the_table_back_to_convert(ws, capsys):
+    _converted(ws)
+    r = write_review(ws)
+    r["columns"][0]["verdict"] = "mismatch"
+    r["mismatches"] = [{"where": "MEMBER_ID join", "expected": "case-insensitive", "found": "raw equality",
+                        "severity": "high"}]
+    (ws["work"] / "output" / "pyspark" / TABLE / "review.json").write_text(json.dumps(r))
+    capsys.readouterr()
+    main(["check-review", TABLE])
+    assert "ACTION NEEDED - FIX" in capsys.readouterr().out
+    assert refused(["record-review", TABLE, "--as", "an.engineer"])
+    assert "[do] " + TABLE in _pending(capsys) and "fix the conversion" in _pending(capsys)
+    main(["convert", TABLE])                                   # the fix starts from 'converted'
+    write_conversion(ws)
+    main(["record-conversion", TABLE])
+    assert stage() == "converted"

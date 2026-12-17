@@ -15,6 +15,7 @@ mig/                     coordinator and tools
   correct.py             mig correct: checked, previewed changes to overrides/overrides.yaml
   analysis.py            the analyse task and the record-analysis checks
   conversion.py          the convert task, the record-conversion checks, file fingerprints
+  review.py              the review task and the check-review / record-review checks
   plan.py                mig plan: proposed migration waves
   pending.py             mig pending: what is waiting on people, and on whom
   scanner/               estate scan: every repo in config.yaml -> one lineage graph
@@ -33,8 +34,8 @@ mig/                     coordinator and tools
 CLAUDE.md                project rules Claude Code loads in this repository
 schemas/                 discovery and analysis record formats
 .claude/agents/          designer.md, converter.md, reviewer.md
-.claude/commands/        /review
 .claude/skills/convert/SKILL.md               /convert: task, converter agent, record-conversion
+.claude/skills/review/SKILL.md                /review: task, reviewer agent, check-review (never signs off)
 .claude/skills/analyse/SKILL.md               /analyse: task, designer agent, record-analysis
 .claude/skills/pending/SKILL.md               /pending: what is waiting on people
 .claude/skills/teradata-to-pyspark/SKILL.md   shared conversion rules
@@ -61,7 +62,7 @@ python -m venv .venv
 source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 git clone https://github.com/AshokSivadas/teradata-informatica-repo ../teradata-informatica-repo
-python -m pytest -q tests output     # 87 tests; Spark tests need Java
+python -m pytest -q tests output     # 98 tests; Spark tests need Java
 ```
 
 ## Migrate one table
@@ -80,8 +81,11 @@ python -m mig approve <TABLE> --as <owner>    # demo stand-in for SSO
 python -m mig convert <TABLE>                 # task from the approved analysis
 #                                               converter agent writes output/pyspark/<TABLE>/
 python -m mig record-conversion <TABLE>       # gate: checks, runs the tests, fingerprints the files
-#                                               in Claude Code: /review <TABLE>
-python -m mig record-review <TABLE> --as <engineer>
+#                                               in Claude Code: /review <TABLE>  (does the next three)
+python -m mig review <TABLE>                  # task for the reviewer agent
+#                                               reviewer agent writes output/pyspark/<TABLE>/review.json
+python -m mig check-review <TABLE>            # complete and consistent? signs nothing off
+python -m mig record-review <TABLE> --as <engineer>   # a person signs off
 python -m mig reconcile <TABLE> --old <teradata export> --new <shadow output> --keys <KEY>
 python -m mig status
 python -m mig pending [--as <person>]         # what is waiting on people; in Claude Code: /pending
@@ -117,7 +121,8 @@ check, `NEXT STEP` when nobody's judgement is needed:
 | `record-analysis` | ACTION NEEDED - HUMAN REVIEW or APPROVAL (the owner) |
 | `reject` | ACTION NEEDED - REWORK (an engineer writes the note, then /analyse) |
 | `override` | ACTION NEEDED - APPROVAL (the owner) |
-| `record-conversion` | ACTION NEEDED - REVIEW (an engineer signs off after the reviewer agent) |
+| `record-conversion` | ACTION NEEDED - REVIEW (run /review; an engineer signs off) |
+| `check-review` | ACTION NEEDED - FIX (mismatches) or REVIEW SIGN-OFF (an engineer runs record-review) |
 | `reconcile` with differences | ACTION NEEDED - INVESTIGATE |
 | `reconcile` reaching the clean runs needed | ACTION NEEDED - CUTOVER DECISION (the owner) |
 | `register`, `approve`, `record-review`, a clean reconcile run | NEXT STEP (no human decision needed) |
@@ -200,6 +205,21 @@ column and nothing outside the target; every gap and flag has a test in `coverag
 or a written reason it cannot be tested; `conversion_notes.md` exists; and the tests pass. It then
 saves a fingerprint of the files (`conversion_record.json`). `record-review` refuses if any file
 changed after that, so the review is of the code that will run.
+
+### Review
+
+`mig review <TABLE>` (only for a converted table whose code is unchanged since `record-conversion`)
+writes `records/<TABLE>/task_review.json` with a template listing every job, every column mapping row,
+every table-level join or filter, and every gap and flag. The reviewer agent works independently: it
+does not read the converter's notes or coverage claims, only the Teradata code, the approved analysis
+and the jobs. It gives a verdict on every entry, citing Teradata lines (checked against the repository)
+and job lines (checked against the file), and lists every mismatch with expected, found and severity.
+
+`check-review` (the agent's check) and `record-review` (a person's sign-off) refuse a review that
+is of other code (`conversion_fingerprint`), leaves anything unreviewed or pending, cites lines that do
+not exist, or says mismatch without listing it. `record-review` also refuses any mismatch: the table
+goes back to `/convert` (allowed from `converted`) with the mismatches as the note. Sign-off is
+human-only: a hook stops Claude from running `record-review`.
 
 ### Corrections and the register gate
 

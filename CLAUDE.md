@@ -12,7 +12,7 @@ Approvals and decision overrides are human-only.
 
 | Path | What | Written by |
 |---|---|---|
-| `mig/` | Coordinator: `cli.py`, `scanner/`, `analysis.py`, `conversion.py`, `correct.py`, `plan.py`, `pending.py`, `state.py`, `evidence.py`, `reconcile.py` | Engineers |
+| `mig/` | Coordinator: `cli.py`, `scanner/`, `analysis.py`, `conversion.py`, `review.py`, `correct.py`, `plan.py`, `pending.py`, `state.py`, `evidence.py`, `reconcile.py` | Engineers |
 | `config.yaml` | Source repos (local clones), domain owners | Engineers |
 | `overrides/overrides.yaml` | People's corrections to discovery | `mig correct` only |
 | `estate/` | Scan outputs for the whole estate | `mig scan` only |
@@ -38,7 +38,9 @@ owner approves (human, own terminal) → `/convert` → `/review` → reconcile 
   `td_eq` or `td_compat` in this repository: describe and write behaviour with plain PySpark as the
   skill says (case-insensitive keys compared as `lower(rtrim(col))` on both sides).
 - Never edit files owned by a `mig` command; the hooks in `.claude/hooks/` block it. Use the command.
-- Never run `mig approve`, `reject` or `override`; they are human-only.
+- Never run `mig approve`, `reject`, `override` or `record-review`; they are human-only.
+- The review must be independent: use the reviewer subagent, never review a conversion in the session
+  that converted it, and do not read the converter's notes or coverage claims when reviewing.
 - Never weaken a test or a gate to make something pass; report the problem.
 - When a `mig` command prints an `ACTION NEEDED` block (a person must decide or check) or a `NEXT STEP`
   block, end your answer with it word for word. Never take the action a person must take.

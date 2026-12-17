@@ -441,7 +441,7 @@ def cmd_convert(args) -> None:
     from . import conversion
     s = state()
     try:
-        s.require_stage(args.table, ["approved"])
+        s.require_stage(args.table, ["approved", "converted"])   # converted: a fix after review
         path = table_dir(args.table) / "analysis.json"
         s.require_approval(args.table, hash_file(path))
     except GateError as e:
@@ -468,7 +468,7 @@ def cmd_record_conversion(args) -> None:
     from . import conversion
     s = state()
     try:
-        s.require_stage(args.table, ["approved"])
+        s.require_stage(args.table, ["approved", "converted"])   # converted: a fix after review
         s.require_approval(args.table, hash_file(table_dir(args.table) / "analysis.json"))
     except GateError as e:
         fail(str(e))
@@ -490,30 +490,106 @@ def cmd_record_conversion(args) -> None:
     print(f"  Fingerprint of {len(record['files'])} file(s) saved; the review must be of exactly these files.")
 
 
-def cmd_record_review(args) -> None:
+def _code_unchanged(out: Path) -> None:
+    """Refuse if any converter file changed after record-conversion."""
+    from . import conversion
+    rec_file = out / "conversion_record.json"
+    if not rec_file.exists():
+        fail(f"{rec_file} not found: run record-conversion first")
+    recorded = json.loads(rec_file.read_text(encoding="utf-8"))["files"]
+    now = conversion.fingerprint(out)
+    changed = sorted(f for f in set(recorded) | set(now) if recorded.get(f) != now.get(f))
+    if changed:
+        fail("the code changed after record-conversion (" + ", ".join(changed[:5])
+             + "); run record-conversion again so the review covers the code that will run")
+
+
+def cmd_review(args) -> None:
+    from . import review
     s = state()
     try:
         s.require_stage(args.table, ["converted"])
     except GateError as e:
         fail(str(e))
     out = _output() / args.table
-    rec_file = out / "conversion_record.json"
-    if rec_file.exists():
-        from . import conversion
-        recorded = json.loads(rec_file.read_text(encoding="utf-8"))["files"]
-        now = conversion.fingerprint(out)
-        changed = sorted(f for f in set(recorded) | set(now) if recorded.get(f) != now.get(f))
-        if changed:
-            fail("the code changed after record-conversion (" + ", ".join(changed[:5])
-                 + "); run record-conversion again so the review covers the code that will run")
-    review = out / "review.json"
-    if not review.exists():
-        fail(f"{review} not found; run /review {args.table} first")
-    r = json.loads(review.read_text(encoding="utf-8"))
-    if r.get("mismatches"):
-        fail(f"review found {len(r['mismatches'])} mismatch(es); fix them and review again")
+    _code_unchanged(out)
+    d = table_dir(args.table)
+    a = json.loads((d / "analysis.json").read_text(encoding="utf-8"))
+    disc = json.loads((d / "discovery.json").read_text(encoding="utf-8"))
+    task = review.build_task(args.table, disc, a, out, str(out / "review.json"))
+    (d / "task_review.json").write_text(json.dumps(task, indent=2) + "\n", encoding="utf-8")
+    t = task["template"]
+    print(f"Task prepared: {len(t['jobs'])} job(s), {len(t['columns'])} column(s), {len(t['context'])} "
+          f"table-level join(s)/filter(s), {len(t['items'])} gap(s)/flag(s) to check.")
+    print(f"In Claude Code: /review {args.table}   (or the reviewer agent, then check-review)")
+
+
+def _review_problems(table: str) -> tuple[dict, list[str]]:
+    from . import review
+    out = _output() / table
+    _code_unchanged(out)
+    path = out / "review.json"
+    if not path.exists():
+        fail(f"{path} not found; run /review {table} first")
+    r = json.loads(path.read_text(encoding="utf-8"))
+    problems = validate(r, "review.schema.json")
+    if not problems:
+        d = table_dir(table)
+        problems = review.check(r, table, json.loads((d / "discovery.json").read_text(encoding="utf-8")),
+                                json.loads((d / "analysis.json").read_text(encoding="utf-8")), out,
+                                load_config().get("repos") or {})
+    return r, problems
+
+
+def _review_summary(r: dict) -> str:
+    cols = r["columns"]
+    bad = [c["target_column"] for c in cols if c["verdict"] == "mismatch"]
+    return (f"{len(cols) - len(bad)}/{len(cols)} columns match, "
+            f"{sum(c['verdict'] == 'matches' for c in r['context'])}/{len(r['context'])} joins/filters match, "
+            f"{sum(i['verdict'] == 'handled' for i in r['items'])}/{len(r['items'])} gaps/flags handled, "
+            f"{len(r['mismatches'])} mismatch(es)")
+
+
+def cmd_check_review(args) -> None:
+    """The reviewer's own check: complete and consistent. Signs nothing off."""
+    s = state()
+    try:
+        s.require_stage(args.table, ["converted"])
+    except GateError as e:
+        fail(str(e))
+    r, problems = _review_problems(args.table)
+    if problems:
+        fail("review incomplete:\n  " + "\n  ".join(problems))
+    print(f"{args.table}: review complete: {_review_summary(r)}.")
+    bar = "=" * 78
+    print(bar)
+    if r["mismatches"]:
+        print(f"ACTION NEEDED - FIX: the review found {len(r['mismatches'])} mismatch(es); the conversion must be fixed.")
+        for m in r["mismatches"]:
+            print(f"  [{m['severity']}] {m['where']}: expected {m['expected'][:80]}; found {m['found'][:80]}")
+        print(f"  Then: /convert {args.table} with these mismatches as the note, then /review {args.table} again")
+    else:
+        print(f"ACTION NEEDED - REVIEW SIGN-OFF: an engineer must read output/pyspark/{args.table}/review.json "
+              "and sign it off.")
+        print("  Why: the reviewer agent found no mismatch; a person confirms before the parallel run")
+        print(f"  Then, in your own terminal: python -m mig record-review {args.table} --as <you>")
+    print(bar)
+
+
+def cmd_record_review(args) -> None:
+    """Human sign-off. Repeats every check of check-review and refuses any mismatch."""
+    s = state()
+    try:
+        s.require_stage(args.table, ["converted"])
+    except GateError as e:
+        fail(str(e))
+    r, problems = _review_problems(args.table)
+    if problems:
+        fail("review incomplete:\n  " + "\n  ".join(problems))
+    if r["mismatches"]:
+        fail(f"review found {len(r['mismatches'])} mismatch(es); fix them (/convert) and review again")
     s.set_stage(args.table, "reviewed", assignee=args.user)
-    print(f"{args.table}: review signed off by {args.user}. Ready for parallel run.")
+    print(f"{args.table}: review signed off by {args.user} ({_review_summary(r)}). Ready for parallel run.")
 
 
 def cmd_reconcile(args) -> None:
@@ -659,6 +735,10 @@ def main(argv: list[str] | None = None) -> None:
     sp = sub.add_parser("record-conversion"); sp.add_argument("table")
     sp.set_defaults(func=cmd_record_conversion)
 
+    sp = sub.add_parser("review", help="prepare the reviewer's task"); sp.add_argument("table")
+    sp.set_defaults(func=cmd_review)
+    sp = sub.add_parser("check-review", help="check review.json is complete (signs nothing off)")
+    sp.add_argument("table"); sp.set_defaults(func=cmd_check_review)
     sp = sub.add_parser("record-review"); sp.add_argument("table")
     sp.add_argument("--as", dest="user", required=True); sp.set_defaults(func=cmd_record_review)
 

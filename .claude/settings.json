@@ -9,6 +9,8 @@
       "Bash(python -m mig history:*)",
       "Bash(python -m mig analyse:*)",
       "Bash(python -m mig convert:*)",
+      "Bash(python -m mig check-review:*)",
+      "Bash(python -m mig review:*)",
       "Bash(python -m mig record-analysis:*)",
       "Bash(python -m mig record-conversion:*)",
       "Bash(python -m mig correct:*)",

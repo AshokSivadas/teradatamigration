@@ -62,10 +62,15 @@ def compute(s, records_dir: Path, output_dir: Path, clean_runs_required: int = 1
         elif stage == "approved":
             add(eng, "task", "convert", f"/convert {t}")
         elif stage == "converted":
-            add(eng, "task", "review the conversion and sign it off",
-                f"/review {t}, then python -m mig record-review {t} --as <you>",
-                "the reviewer agent compares the job with the Teradata code; an engineer reads it and signs off",
-                label="REVIEW")
+            rv = output_dir / t / "review.json"
+            if rv.exists() and json.loads(rv.read_text(encoding="utf-8")).get("mismatches"):
+                add(eng, "task", "fix the conversion", f"/convert {t} with the mismatches as the note, then /review {t}",
+                    "the review found mismatches", label="FIX")
+            else:
+                add(eng, "task", "review the conversion and sign it off",
+                    f"/review {t}, then python -m mig record-review {t} --as <you>",
+                    "the reviewer agent compares the job with the Teradata code; an engineer reads it and signs off",
+                    label="REVIEW")
         elif stage in ("reviewed", "in_parallel_run"):
             run = _last_reconcile(output_dir, t)
             if run and not run.get("clean"):
