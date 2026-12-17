@@ -252,3 +252,19 @@ def test_pending_shows_re_approval_after_the_record_changes(ws, capsys):
     assert f"[RE-APPROVE] {TABLE}" in out
     main(["analyse", TABLE]); write_analysis(ws); main(["record-analysis", TABLE])
     assert "re-approval: an earlier version was approved" in _pending(capsys, "loyalty.owner")
+
+
+def test_record_analysis_ends_with_who_must_act(ws, capsys):
+    main(["analyse", TABLE]); write_analysis(ws)
+    capsys.readouterr()
+    main(["record-analysis", TABLE])
+    out = capsys.readouterr().out
+    assert "ACTION NEEDED - HUMAN REVIEW: loyalty.owner must review this analysis before approving." in out
+    assert "Why: 1 gap(s)" in out and "Gaps to check:" in out
+    assert f"python -m mig approve {TABLE} --as loyalty.owner" in out
+    main(["analyse", TABLE]); write_analysis(ws, gaps=[], needs_human=False)
+    capsys.readouterr()
+    main(["record-analysis", TABLE])
+    out = capsys.readouterr().out
+    assert "ACTION NEEDED - APPROVAL: loyalty.owner must approve or reject this analysis." in out
+    assert "HUMAN REVIEW" not in out

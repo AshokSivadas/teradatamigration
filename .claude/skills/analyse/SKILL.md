@@ -28,8 +28,10 @@ you never approve it.
 
 5. Report briefly: disposition and approach; what happens to each producer; mapping verdicts
    (confirmed / corrected / unresolved, and every corrected or unresolved column by name); each flag
-   decision in one line; the gaps; whether it needs human review; and who the owner is.
+   decision in one line.
 
-6. Next step for the person (not for you): the owner reviews `records/<TABLE>/analysis.json` and runs
-   `python -m mig approve <TABLE> --as <owner>` or `reject` in their own terminal. It now appears in
-   `/pending` for that owner.
+6. End your answer with the `ACTION NEEDED` block that record-analysis printed, word for word, as the
+   last thing the person reads. It always names the owner who must act and the commands. When it says
+   `HUMAN REVIEW`, put that first in your answer too: say in one line that a person must review before
+   approval, and why (gaps, low confidence, unresolved columns). Never approve or reject yourself; the
+   owner runs the command in their own terminal. The table also appears in `/pending` for that owner.

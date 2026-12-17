@@ -59,7 +59,7 @@ python -m venv .venv
 source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 git clone https://github.com/AshokSivadas/teradata-informatica-repo ../teradata-informatica-repo
-python -m pytest -q tests output     # 74 tests; Spark tests need Java
+python -m pytest -q tests output     # 75 tests; Spark tests need Java
 ```
 
 ## Migrate one table
@@ -152,6 +152,10 @@ must be answered. The designer agent fills it in `records/<TABLE>/analysis.json`
 an older `discovery.json` (`discovery_hash`); leaves a producer, mapping row or flag unanswered or a
 mapping `pending`; corrects a mapping without the rule and evidence; has gaps, an unresolved mapping or
 confidence below 0.8 without `needs_human: true`; or cites a line that does not exist at that commit.
+
+`record-analysis` ends with an `ACTION NEEDED` block: `HUMAN REVIEW` (with why: gaps, confidence
+below 0.8, unresolved columns) or `APPROVAL`, the owner who must act, the producers, flag decisions,
+the first gaps, and the approve and reject commands. `/analyse` ends its answer with that block.
 
 `mig plan` proposes waves: each table goes one wave after the latest of the tables it reads that are
 also migrated; tables no job runs are retire candidates; tables read by nothing in the code get a note

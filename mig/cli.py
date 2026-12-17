@@ -326,9 +326,44 @@ def cmd_record_analysis(args) -> None:
     print(f"{args.table}: analysis recorded ({a['disposition']}, {a['approach']}, confidence {a['confidence']}).")
     print("  mapping: " + ", ".join(f"{k} {v}" for k, v in sorted(verdicts.items()))
           + f" | flags decided: {len(a['flag_decisions'])} | gaps: {len(a['gaps'])}")
+    print_action_needed(args.table, a, s.owner_of(args.table), table_dir(args.table) / "analysis.json")
+
+
+def print_action_needed(table: str, a: dict, owner: str | None, path: Path) -> None:
+    """The closing block of the analyse step: who must act now, on what, and how."""
+    owner = owner or "NO OWNER MAPPED (add the domain to owners in config.yaml, then mig init)"
+    bar = "=" * 78
+    print(bar)
     if a["needs_human"]:
-        print("  NEEDS HUMAN REVIEW (see gaps)")
-    print(f"Owner to approve: {s.owner_of(args.table) or 'no owner mapped for this domain'}")
+        print(f"ACTION NEEDED - HUMAN REVIEW: {owner} must review this analysis before approving.")
+        why = []
+        if a["gaps"]:
+            why.append(f"{len(a['gaps'])} gap(s)")
+        if a["confidence"] < 0.8:
+            why.append(f"confidence {a['confidence']} (below 0.8)")
+        unresolved = [r["target_column"] for r in a["mapping_review"] if r["verdict"] == "unresolved"]
+        if unresolved:
+            why.append(f"{len(unresolved)} unresolved column(s): {', '.join(unresolved)}")
+        print("  Why: " + ", ".join(why))
+    else:
+        print(f"ACTION NEEDED - APPROVAL: {owner} must approve or reject this analysis.")
+    corrected = [r["target_column"] for r in a["mapping_review"] if r["verdict"] == "corrected"]
+    if corrected:
+        print(f"  Mappings the designer corrected: {', '.join(corrected)}")
+    print("  Producers: " + "; ".join(f"{p['producer'].split(':')[-1]} -> {p['action']}"
+                                      + (f" ({p['job']})" if p.get("job") else "") for p in a["producers"]))
+    for f in a["flag_decisions"]:
+        print(f"  Flag {f['flag']}: {f['decision'][:110]}{'...' if len(f['decision']) > 110 else ''}")
+    if a["gaps"]:
+        print("  Gaps to check:")
+        for i, g in enumerate(a["gaps"][:5], 1):
+            print(f"    {i}. {g[:110]}{'...' if len(g) > 110 else ''}")
+        if len(a["gaps"]) > 5:
+            print(f"    ... and {len(a['gaps']) - 5} more in {path}")
+    print(f"  Read: {path}")
+    print(f"  Then, in your own terminal: python -m mig approve {table} --as {owner.split()[0]}")
+    print(f"                          or python -m mig reject {table} --as {owner.split()[0]} --reason \"...\"")
+    print(bar)
 
 
 def _owner_check(s: State, table: str, user: str) -> None:
