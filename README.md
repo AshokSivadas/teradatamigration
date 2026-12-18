@@ -33,6 +33,8 @@ mig/                     coordinator and tools
   evidence.py            checks every citation exists at its commit
   validation.py          the validation file: draft, checks, approval status
   export.py              Teradata table -> Parquet for one run date (credentials from env)
+  runner.py              runs the reviewed jobs for one run date (local, or as the AWS Glue script)
+  aws.py                 mig run --on aws: upload, Glue job, wait, download
   reconcile.py           compares the Teradata export with the PySpark output (PySpark)
   hashing.py             fingerprints
 CLAUDE.md                project rules Claude Code loads in this repository
@@ -58,6 +60,7 @@ sample/run_sample.py     runs the example job offline against the seed data
 scripts/run_on_teradata_trial.py   runs the sample against a live Teradata system
 records/<table>/         scan, discovery and analysis records (with history); validation.yaml
 exports/<table>/<date>/  Teradata exports for the parallel run (not in Git)
+runs/                    inputs and shadow snapshots of mig run (not in Git)
 output/pyspark/<table>/  converter's jobs, tests, coverage and notes; review; reconciliation runs
 tests/                   coordinator, reconciliation and sample tests
 docs/examples/           example files of a step (test output, labelled as such)
@@ -301,7 +304,14 @@ been through review in the workflow.
    file instead (for example `showcase/points_ledger/expected/`): same format, typed from the DDL,
    but the manifest says `source: file`, and every reconcile run against it prints and records
    that the baseline is a file, not a Teradata run.
-4. `mig reconcile <TABLE> --run-date D --new <PySpark output>` refuses an export whose row count
+   The PySpark side: `mig run <TABLE> --run-date D [--param batch_id=101] [--on aws]` runs the
+   reviewed jobs (refused if the code changed after review) and writes the shadow table as it
+   stands after that date to `runs/shadow/<TABLE>/<D>/`. Each date starts from the previous date's
+   snapshot, so a re-run never stacks rows twice. Inputs: `mig load-inputs --from <folder>` loads
+   `<SCHEMA.TABLE>.csv` files, typed from their scan records (showcases and tests). With `--on aws`
+   the same runner is the script of an AWS Glue job under the Unified Studio project's role
+   (`aws:` in config.yaml); the snapshot is downloaded for reconcile.
+4. `mig reconcile <TABLE> --run-date D [--new <PySpark output>]` refuses an export whose row count
    differs from its manifest, then compares. Teradata facts come from discovery and cannot be
    switched off: text compared with trailing spaces trimmed, NOT CASESPECIFIC columns in lower case,
    PII columns shown only as a short hash. A run is clean only with the same columns, no missing,

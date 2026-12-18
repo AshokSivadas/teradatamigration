@@ -4,3 +4,4 @@ sqlglot>=25.0
 teradatasql>=20.0
 pyspark>=3.5
 pytest>=8.0
+boto3>=1.34          # mig run --on aws

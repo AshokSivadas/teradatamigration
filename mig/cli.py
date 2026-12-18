@@ -25,7 +25,9 @@ Usage (from the repository root):
   python -m mig approve-validation <TABLE> --as <owner> [--reason "..."]   # human-only
   python -m mig export <TABLE> --run-date YYYY-MM-DD   # Teradata -> Parquet; TD_HOST/TD_USER/TD_PASSWORD from env
   python -m mig export <TABLE> --run-date YYYY-MM-DD --from-file <csv>   # a file baseline, marked as not Teradata
-  python -m mig reconcile <TABLE> --run-date YYYY-MM-DD --new <PySpark output> [--old <export>]
+  python -m mig load-inputs --from <folder> [--on aws]   # <SCHEMA.TABLE>.csv files as input tables
+  python -m mig run <TABLE> --run-date YYYY-MM-DD [--param batch_id=101] [--on aws]
+  python -m mig reconcile <TABLE> --run-date YYYY-MM-DD [--new <PySpark output>] [--old <export>]
   python -m mig status [--wave N]
   python -m mig history <TABLE>
 """
@@ -721,6 +723,103 @@ def cmd_export(args) -> None:
         print(f"  Baseline from {args.from_file}: NOT a Teradata run. Every reconciliation against it says so.")
 
 
+def _runs_root() -> Path:
+    return _root() / "runs"
+
+
+def _params(pairs: list[str]) -> dict:
+    out = {}
+    for kv in pairs or []:
+        if "=" not in kv:
+            fail(f"--param needs name=value, not {kv!r}")
+        k, v = kv.split("=", 1)
+        out[k.strip().lower()] = int(v) if v.strip().lstrip("-").isdigit() else v
+    return out
+
+
+def cmd_load_inputs(args) -> None:
+    """Load CSV input tables (<SCHEMA.TABLE>.csv) as typed tables for `mig run`. For showcases and tests;
+    in AWS the inputs are the tables replicated from Teradata."""
+    from . import export
+    src = Path(args.from_folder)
+    files = sorted(f for f in src.glob("*.csv") if f.stem.count(".") == 1)
+    if not files:
+        fail(f"no <SCHEMA.TABLE>.csv files in {src}")
+    from pyspark.sql import SparkSession
+    spark = SparkSession.builder.appName("mig-load-inputs").getOrCreate()
+    import shutil
+    import tempfile
+    staging = Path(tempfile.mkdtemp()) if args.on == "aws" else _runs_root()
+    for f in files:
+        rec = _records() / f.stem / "scan.json"
+        if not rec.exists():
+            fail(f"{f.name}: no scan record for {f.stem}, so its column types are unknown")
+        cols = json.loads(rec.read_text(encoding="utf-8"))["columns"]
+        out = staging / "tables" / f.stem
+        if out.exists():
+            shutil.rmtree(out)
+        try:
+            m = export.from_file(f, f.stem, cols, "n/a", out, spark)
+        except export.ExportError as e:
+            fail(str(e))
+        (out / export.MANIFEST).unlink()
+        print(f"  {f.stem}: {m['row_count']} row(s)")
+    if args.on == "aws":
+        from . import aws
+        try:
+            cfg = aws.settings(load_config())
+            s3, _ = aws.clients(cfg)
+            n = aws.upload_dir(s3, staging / "tables", cfg["bucket"], f"{cfg['prefix']}/tables")
+        except aws.AwsError as e:
+            fail(str(e))
+        print(f"Uploaded {n} file(s) to {cfg['root']}/tables/")
+    else:
+        print(f"Loaded into {staging / 'tables'}")
+
+
+def cmd_run(args) -> None:
+    """Run the reviewed jobs of a table for one run date: the PySpark side of the parallel run."""
+    from . import runner
+    from .conversion import fingerprint, jobs_from_analysis
+    s = state()
+    try:
+        s.require_stage(args.table, ["reviewed", "in_parallel_run", "reconciled"])
+    except GateError as e:
+        fail(str(e))
+    out = _output() / args.table
+    rec = json.loads((out / "conversion_record.json").read_text(encoding="utf-8"))
+    if fingerprint(out) != rec["files"]:
+        fail("the code changed after record-conversion and review: run /convert and /review again")
+    d = table_dir(args.table)
+    analysis = json.loads((d / "analysis.json").read_text(encoding="utf-8"))
+    disc = json.loads((d / "discovery.json").read_text(encoding="utf-8"))
+    job_files = [out / f"job_{j}.py" for j in jobs_from_analysis(analysis)]
+    run_date, params = _run_date(args.run_date), _params(args.param)
+    try:
+        if args.on == "aws":
+            from . import aws
+            cfg = aws.settings(load_config())
+            result = aws.run_on_glue(cfg, args.table, job_files, run_date, params, disc["columns"],
+                                     Path(runner.__file__), _runs_root())
+        else:
+            import sys
+            sys.path.insert(0, str(out))
+            from pyspark.sql import SparkSession
+            spark = SparkSession.builder.appName("mig-run").getOrCreate()
+            result = runner.run(spark, str(_runs_root()), args.table, [f.stem for f in job_files], run_date,
+                                params, disc["columns"])
+    except Exception as e:  # noqa: BLE001 - runner, AWS and job errors are reported, not raised
+        fail(f"run failed: {e}")
+    print(f"{args.table} {run_date}: ran {', '.join(f.stem for f in job_files)} "
+          f"{'on AWS Glue (' + result['glue_run_id'] + ')' if args.on == 'aws' else 'locally'}.")
+    for job, n in result.get("rows_written_by_job", {}).items():
+        print(f"  {job}: {n} row(s)")
+    if "rows_after_run" in result:
+        print(f"  {args.table} after the run: {result['rows_after_run']} row(s)")
+    print(f"  Snapshot: {result['snapshot']}")
+    print(f"  Next: python -m mig reconcile {args.table} --run-date {run_date}")
+
+
 def cmd_reconcile(args) -> None:
     from . import export, validation
     from .reconcile import reconcile
@@ -748,11 +847,14 @@ def cmd_reconcile(args) -> None:
     if old.count() != manifest["row_count"]:
         fail(f"{old_path} holds {old.count()} row(s) but its manifest says {manifest['row_count']}: "
              "export again")
-    new = spark.read.format(args.format).load(args.new)
+    new_path = args.new or str(_runs_root() / "shadow" / args.table / run_date)
+    if not Path(new_path).exists() and "://" not in new_path:
+        fail(f"{new_path} not found: run python -m mig run {args.table} --run-date {run_date} first")
+    new = spark.read.format(args.format).load(new_path)
     result = reconcile(old, new, v, disc.get("columns") or {}, disc.get("pii") or [],
                        validation.scope_for(v, run_date))
     result.update({"run_date": run_date, "validation_hash": vhash, "teradata_export": str(old_path),
-                   "baseline": manifest.get("source", "teradata"), "pyspark_output": str(args.new)})
+                   "baseline": manifest.get("source", "teradata"), "pyspark_output": new_path})
 
     out_dir = _output() / args.table
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -925,10 +1027,17 @@ def main(argv: list[str] | None = None) -> None:
     sp.add_argument("table"); sp.add_argument("--run-date", required=True); sp.add_argument("--out")
     sp.add_argument("--from-file", help="a CSV baseline instead of Teradata (marked as such everywhere)")
     sp.set_defaults(func=cmd_export)
+    sp = sub.add_parser("load-inputs", help="load <SCHEMA.TABLE>.csv files as input tables for mig run")
+    sp.add_argument("--from", dest="from_folder", required=True)
+    sp.add_argument("--on", choices=["local", "aws"], default="local"); sp.set_defaults(func=cmd_load_inputs)
+    sp = sub.add_parser("run", help="run the reviewed jobs of a table for one run date (local or AWS Glue)")
+    sp.add_argument("table"); sp.add_argument("--run-date", required=True)
+    sp.add_argument("--param", action="append", help="a job parameter, e.g. batch_id=101 (repeatable)")
+    sp.add_argument("--on", choices=["local", "aws"], default="local"); sp.set_defaults(func=cmd_run)
     sp = sub.add_parser("reconcile", help="compare the Teradata export with the PySpark output")
     sp.add_argument("table"); sp.add_argument("--run-date", required=True)
     sp.add_argument("--old", help="the export folder (default exports/<TABLE>/<run date>/teradata)")
-    sp.add_argument("--new", required=True, help="the PySpark output")
+    sp.add_argument("--new", help="the PySpark output (default runs/shadow/<TABLE>/<run date>, from mig run)")
     sp.add_argument("--format", default="parquet", help="format of the PySpark output")
     sp.set_defaults(func=cmd_reconcile)
 

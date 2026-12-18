@@ -12,7 +12,7 @@ Approvals and decision overrides are human-only.
 
 | Path | What | Written by |
 |---|---|---|
-| `mig/` | Coordinator: `cli.py`, `scanner/`, `analysis.py`, `conversion.py`, `review.py`, `correct.py`, `override.py`, `plan.py`, `pending.py`, `state.py`, `evidence.py`, `validation.py`, `export.py`, `reconcile.py` | Engineers |
+| `mig/` | Coordinator: `cli.py`, `scanner/`, `analysis.py`, `conversion.py`, `review.py`, `correct.py`, `override.py`, `plan.py`, `pending.py`, `state.py`, `evidence.py`, `validation.py`, `export.py`, `runner.py`, `aws.py`, `reconcile.py` | Engineers |
 | `config.yaml` | Source repos (local clones), domain owners | Engineers |
 | `overrides/overrides.yaml` | People's corrections to discovery | `mig correct` only |
 | `estate/` | Scan outputs for the whole estate | `mig scan` only |
@@ -21,6 +21,7 @@ Approvals and decision overrides are human-only.
 | `records/<TABLE>/analysis.json` | The analysis | designer agent |
 | `records/<TABLE>/validation.yaml` | How the table is compared with Teradata | drafted by `mig validation`, completed by an engineer, approved by the owner |
 | `exports/<TABLE>/<date>/` | Teradata exports (not in Git) | `mig export` only |
+| `runs/` | Input tables and shadow snapshots of the parallel run (not in Git) | `mig load-inputs`, `mig run` only |
 | `output/pyspark/<TABLE>/` | Jobs, tests, `coverage.json`, notes | converter agent; `review.json` by the reviewer; `conversion_record.json` by `mig record-conversion` |
 | `state.db` | Stages, decisions, scans | `mig` commands only (not in Git) |
 | `sample/teradata/` | Copy of the source estate, for tests | nobody |
@@ -34,7 +35,7 @@ one. Citations use `<repo>@<commit>:<path>:<start>-<end>`.
 
 `/scan` → `/correct` (only if a discovery fact is wrong) → `mig plan` → `/register` → `/analyse` →
 owner approves (human, own terminal) → `/convert` → `/review` → `/reconcile` (validation file, owner approves
-it, export, compare) → cutover.
+it, `mig run`, export, compare) → cutover.
 `/pending` shows what is waiting on whom at any time. `/override` changes an analysis (a person records it).
 
 ## Rules

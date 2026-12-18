@@ -30,7 +30,8 @@ commands, and explain the result. You never approve the validation file, never e
 4. For each run date, the person (or the scheduler) runs, with `TD_HOST`, `TD_USER`, `TD_PASSWORD` set
    in the environment:
    `python -m mig export <TABLE> --run-date YYYY-MM-DD`
-   then `python -m mig reconcile <TABLE> --run-date YYYY-MM-DD --new <PySpark output>`.
+   `python -m mig run <TABLE> --run-date YYYY-MM-DD [--param batch_id=...] [--on aws]` (the PySpark side),
+   then `python -m mig reconcile <TABLE> --run-date YYYY-MM-DD`.
    Never ask for, type or store the Teradata password.
    Without a Teradata system: `python -m mig export <TABLE> --run-date YYYY-MM-DD --from-file <csv>`.
    Always say in your answer that such a run compares with a file, not with Teradata.

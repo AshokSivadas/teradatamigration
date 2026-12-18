@@ -9,3 +9,4 @@ derby.log
 sample/out/
 sample/teradata_metadata/
 exports/
+runs/

@@ -26,3 +26,17 @@ owners:
 
 # Clean reconciliation runs in a row required before a table counts as reconciled
 clean_runs_required: 10
+
+# AWS: where `mig run --on aws` and `mig load-inputs --on aws` run (an AWS Glue job under your
+# SageMaker Unified Studio project's IAM role). Fill in the <...> values. Credentials are NOT kept
+# here: they come from your AWS profile or SSO login (aws configure sso), as `profile` names.
+aws:
+  region: <e.g. ap-south-1>
+  bucket: <the S3 bucket of the Unified Studio project>
+  prefix: teradata-migration          # everything goes under s3://<bucket>/<prefix>/
+  iam_role_arn: <the project's IAM role ARN, which Glue runs as>
+  glue_job_name: mig-runner
+  glue_version: "5.0"
+  worker_type: G.1X
+  number_of_workers: 2
+  profile: null                       # an AWS CLI profile name, or null for the default

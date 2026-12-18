@@ -131,8 +131,8 @@ def compute(s, records_dir: Path, output_dir: Path, clean_runs_required: int = 1
                     label="INVESTIGATE")
             else:
                 add(eng, "task", "run the next parallel-run reconciliation",
-                    f"python -m mig export {t} --run-date <YYYY-MM-DD>, then "
-                    f"python -m mig reconcile {t} --run-date <YYYY-MM-DD> --new <PySpark output>",
+                    f"python -m mig run {t} --run-date <YYYY-MM-DD>, python -m mig export {t} --run-date "
+                    f"<YYYY-MM-DD>, then python -m mig reconcile {t} --run-date <YYYY-MM-DD>",
                     f"{clean_runs_required} clean runs on different run dates are needed")
         elif stage == "reconciled":
             blockers = cutover_blockers(s, records_dir, t)

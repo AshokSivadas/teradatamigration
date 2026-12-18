@@ -15,7 +15,7 @@ import sys
 
 cmd = json.load(sys.stdin).get("tool_input", {}).get("command", "")
 
-PROTECTED = r"(overrides/|estate/|records/[^/\s]+/(scan\.json|discovery\.json|mapping\.csv|column_lineage\.csv|history/)|state\.db|sample/teradata/|exports/|reconciliation\.json|conversion_record\.json)"
+PROTECTED = r"(overrides/|estate/|records/[^/\s]+/(scan\.json|discovery\.json|mapping\.csv|column_lineage\.csv|history/)|state\.db|sample/teradata/|exports/|runs/|reconciliation\.json|conversion_record\.json)"
 RULES = [
     (r"\bmig\s+(approve|approve-validation|reject|record-review)\b",
      "Approvals, rejections and review sign-off are human-only. Ask the person to run it in their own terminal."),

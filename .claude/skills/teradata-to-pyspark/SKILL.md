@@ -41,6 +41,10 @@ with the table where it was found, so every later table gets it right the first 
     `build(inputs, params)` that takes input DataFrames by table name and returns the output, and a
     `main()` that reads `READS`, calls `build` and writes `TARGET`. Tests call `build` with small DataFrames.
 14. Table names, dates and paths come from `params`; the run date is a parameter, never `current_date()`.
+    `params["run_date"]` is a `date`; every other procedure parameter keeps its name in lower case
+    without the `P_` prefix (`P_BATCH_ID` is `params["batch_id"]`). With `WRITE_MODE = "append"`,
+    `build` returns only the new rows; when the procedure reads its own target (NOT EXISTS), the
+    target is in `inputs` under its table name. `mig run` runs "append" and "overwrite" jobs.
 15. Personal data columns listed in `pii` must not be printed or logged.
 16. Tests run on the engineer's machine or in CI with local Spark only:
     `SparkSession.builder.master("local[1]")`, in-memory DataFrames, no cluster, no Spark Connect, no
