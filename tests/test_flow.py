@@ -406,6 +406,29 @@ def test_conversion_gate_refuses(ws, capsys, kwargs, message):
     assert stage() == "approved"
 
 
+@pytest.mark.parametrize("line, message", [
+    ("spark = SparkSession.builder.master('yarn').getOrCreate()", "tests must use local Spark"),
+    ("spark = SparkSession.builder.remote('sc://cluster:15002').getOrCreate()", "must not reach a cluster"),
+    ("import teradatasql", "must not reach a cluster, database or AWS"),
+])
+def test_conversion_gate_refuses_tests_that_leave_the_machine(ws, capsys, line, message):
+    _approved(ws)
+    out = write_conversion(ws)
+    tf = out / "test_booking_item_member_attr.py"
+    tf.write_text(f"# {line}\n" + tf.read_text())
+    assert refused(["record-conversion", TABLE])
+    assert message in capsys.readouterr().err
+
+
+def test_local_spark_tests_pass_the_gate(ws):
+    _approved(ws)
+    out = write_conversion(ws)
+    tf = out / "test_booking_item_member_attr.py"
+    tf.write_text("# spark = SparkSession.builder.master('local[1]').getOrCreate()\n" + tf.read_text())
+    main(["record-conversion", TABLE])
+    assert stage() == "converted"
+
+
 def test_review_refused_when_code_changed_after_record_conversion(ws, capsys):
     _approved(ws)
     out = write_conversion(ws)

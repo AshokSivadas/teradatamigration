@@ -42,6 +42,8 @@ Also write:
 
 ## Rules
 - If `human_edited` is true in the task, do NOT overwrite files: write `proposed_changes.md` instead.
+- Tests use local Spark only (`SparkSession.builder.master("local[1]")`, in-memory DataFrames): no
+  cluster, Spark Connect, database or AWS. The gate refuses anything else.
 - Run `python -m pytest -q output/pyspark/<TABLE>` and fix failures before you finish.
 - Never connect to Teradata or production, never deploy, never edit `records/`, `estate/`,
   `overrides/` or `state.db`, never write `review.json`, `conversion_record.json` or `reconciliation.json`.

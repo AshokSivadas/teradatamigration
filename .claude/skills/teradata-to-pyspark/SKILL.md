@@ -42,6 +42,10 @@ with the table where it was found, so every later table gets it right the first 
     `main()` that reads `READS`, calls `build` and writes `TARGET`. Tests call `build` with small DataFrames.
 14. Table names, dates and paths come from `params`; the run date is a parameter, never `current_date()`.
 15. Personal data columns listed in `pii` must not be printed or logged.
+16. Tests run on the engineer's machine or in CI with local Spark only:
+    `SparkSession.builder.master("local[1]")`, in-memory DataFrames, no cluster, no Spark Connect, no
+    database, no AWS. `record-conversion` refuses tests that do otherwise. The real job runs on the
+    target runtime only in the parallel run.
 
 ## Added from reviews and reconciliation
 <!-- Add new rules below as: N. Rule. (Found on: <TABLE>, <date>) -->

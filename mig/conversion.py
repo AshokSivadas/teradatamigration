@@ -20,6 +20,7 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -179,6 +180,7 @@ def check(table: str, discovery: dict, analysis: dict, out: Path, run_tests: boo
                 untested.append(it["id"])
     if not (out / "conversion_notes.md").exists():
         p.append("conversion_notes.md is missing")
+    p.extend(local_spark_only(out))
 
     test_result = None
     if run_tests and not p:
@@ -190,6 +192,25 @@ def check(table: str, discovery: dict, analysis: dict, out: Path, run_tests: boo
             p.append(f"tests failed: {last}")
     return p, {"jobs": list(jobs), "tests": len(all_tests), "items": len(items), "untested": untested,
                "test_result": test_result}
+
+
+REMOTE = re.compile(r"\.remote\(|SPARK_REMOTE|spark\.remote|sc://|jdbc:|teradatasql|boto3|\bconnect\(")
+MASTER = re.compile(r"""\.master\(\s*(?:f?["']([^"']*)["'])?""")
+
+
+def local_spark_only(out: Path) -> list[str]:
+    """Unit tests run on the engineer's machine or in CI: local Spark only, no cluster, no database, no AWS."""
+    p = []
+    for f in sorted(out.rglob("*.py")):
+        if not (f.name.startswith("test_") or f.name == "conftest.py") or "__pycache__" in f.parts:
+            continue
+        text = f.read_text(encoding="utf-8")
+        for m in MASTER.finditer(text):
+            if not (m.group(1) or "").startswith("local"):
+                p.append(f"{f.name}: tests must use local Spark (.master(\"local[...]\")), found {m.group(0)}")
+        if m := REMOTE.search(text):
+            p.append(f"{f.name}: tests must not reach a cluster, database or AWS (found {m.group(0)!r})")
+    return p
 
 
 def fingerprint(out: Path) -> dict[str, str]:
