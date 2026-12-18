@@ -295,6 +295,8 @@ def _hook(name, payload):
     ("output/pyspark/X/reconciliation.json", "converter", True),
     ("output/pyspark/X/conversion_record.json", "converter", True),
     ("output/pyspark/X/coverage.json", "converter", False),
+    ("exports/X/2026-12-01/teradata/_export_manifest.json", None, True),
+    ("records/X/validation.yaml", None, False),
 ])
 def test_path_hook(path, agent, blocked):
     payload = {"tool_input": {"file_path": str(ROOT / path)}}
@@ -316,6 +318,9 @@ def test_path_hook(path, agent, blocked):
     ("git push --force origin main", True),
     ("python -m mig correct DM_MART.MEMBER_360 add_pii FULL_NAME --reason 'name is pii' --apply", False),
     ("python -m mig scan --as ashok", False),
+    ("python -m mig approve-validation DM_MART.MEMBER_360 --as owner", True),
+    ("python -m mig validation DM_MART.MEMBER_360", False),
+    ("rm -rf exports/DM_MART.MEMBER_360", True),
     ("cat overrides/overrides.yaml", False),
 ])
 def test_bash_hook(cmd, blocked):

@@ -8,3 +8,4 @@ derby.log
 *.pyc
 sample/out/
 sample/teradata_metadata/
+exports/

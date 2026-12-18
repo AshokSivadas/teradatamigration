@@ -21,7 +21,10 @@ Usage (from the repository root):
   python -m mig convert <TABLE>                        # gate check; run /convert in Claude Code
   python -m mig record-conversion <TABLE>
   python -m mig record-review <TABLE> --as <user>
-  python -m mig reconcile <TABLE> --old <path> --new <path> --keys COL1,COL2
+  python -m mig validation <TABLE>                     # draft + check records/<TABLE>/validation.yaml
+  python -m mig approve-validation <TABLE> --as <owner> [--reason "..."]   # human-only
+  python -m mig export <TABLE> --run-date YYYY-MM-DD   # Teradata -> Parquet; TD_HOST/TD_USER/TD_PASSWORD from env
+  python -m mig reconcile <TABLE> --run-date YYYY-MM-DD --new <PySpark output> [--old <export>]
   python -m mig status [--wave N]
   python -m mig history <TABLE>
 """
@@ -610,32 +613,167 @@ def cmd_record_review(args) -> None:
     print(f"{args.table}: review signed off by {args.user} ({_review_summary(r)}). Ready for parallel run.")
 
 
+def _validation_ready(s: State, table: str) -> tuple[dict, dict, str]:
+    """The validation file, the discovery record and the file's hash; refuses unless approved as it is now."""
+    from . import validation
+    vstate, problems, h = validation.status(s, _records(), table)
+    if vstate == "missing":
+        fail(f"no validation file for {table}: run python -m mig validation {table}")
+    if vstate == "invalid":
+        fail("validation file refused:\n  " + "\n  ".join(problems))
+    if vstate == "unapproved":
+        fail(f"the validation file of {table} is not approved as it is now; "
+             f"the owner runs python -m mig approve-validation {table} --as <owner>")
+    d = table_dir(table)
+    return validation.load(d / "validation.yaml"), json.loads((d / "discovery.json").read_text(encoding="utf-8")), h
+
+
+def _run_date(value: str) -> str:
+    from datetime import date
+    try:
+        return date.fromisoformat(value).isoformat()
+    except ValueError:
+        fail(f"--run-date must be YYYY-MM-DD, not {value!r}")
+
+
+def cmd_validation(args) -> None:
+    """Draft the validation file if there is none; check it either way."""
+    from . import validation
+    s = state()
+    try:
+        s.require_stage(args.table, ["approved", "converted", "reviewed", "in_parallel_run"])
+    except GateError as e:
+        fail(str(e))
+    d = table_dir(args.table)
+    path = d / "validation.yaml"
+    disc = json.loads((d / "discovery.json").read_text(encoding="utf-8"))
+    if not path.exists():
+        path.write_text(validation.render(validation.draft(disc)), encoding="utf-8")
+        print(f"Drafted {path.relative_to(_root())} from the discovery record.")
+    v = validation.load(path)
+    problems = validation.check(v, disc, args.table)
+    print(f"Validation file of {args.table}:")
+    print(f"  keys: {', '.join(v.get('keys') or []) or '(none yet)'}")
+    for e in v.get("ignore") or []:
+        print(f"  ignored: {e['column']} - {e['reason']}")
+    for c, a in (v.get("tolerances") or {}).items():
+        print(f"  tolerance: {c} +/- {a}")
+    for sg in v.get("segments") or []:
+        print(f"  segment {sg['name']}: {sg['column']} starts with {sg['prefix']!r}")
+    print(f"  scope: {v.get('scope') or '(whole table)'}")
+    meta = disc.get("columns") or {}
+    ci = sorted(c for c, m in meta.items() if m.get("casespecific") is False)
+    print(f"  from discovery (not editable here): compared in lower case: {', '.join(ci) or 'none'}; "
+          f"PII, never printed: {', '.join(disc.get('pii') or []) or 'none'}")
+    if problems:
+        print("  Problems:")
+        for pr in problems:
+            print(f"    - {pr}")
+
+
+def cmd_approve_validation(args) -> None:
+    """Human-only: the owner approves the validation file exactly as it is now."""
+    from . import validation
+    s = state()
+    try:
+        s.require_stage(args.table, ["approved", "converted", "reviewed", "in_parallel_run"])
+    except GateError as e:
+        fail(str(e))
+    _owner_check(s, args.table, args.user)
+    vstate, problems, h = validation.status(s, _records(), args.table)
+    if vstate == "missing":
+        fail(f"no validation file: run python -m mig validation {args.table}")
+    if vstate == "invalid":
+        fail("validation file refused:\n  " + "\n  ".join(problems))
+    if vstate == "approved":
+        fail("this exact validation file is already approved")
+    s.add_decision(validation.decision_id(args.table), h, "approved", actor=args.user, actor_role="owner",
+                   disposition="validation", reason=args.reason)
+    print(f"{args.table}: validation file approved by {args.user} ({h[:19]}...).")
+
+
+def cmd_export(args) -> None:
+    """Export the Teradata table for one run date, with the approved scope. Credentials: environment only."""
+    from . import export, validation
+    s = state()
+    try:
+        s.require_stage(args.table, ["reviewed", "in_parallel_run"])
+    except GateError as e:
+        fail(str(e))
+    v, disc, _ = _validation_ready(s, args.table)
+    run_date = _run_date(args.run_date)
+    out = Path(args.out) if args.out else _root() / "exports" / args.table / run_date / "teradata"
+    try:
+        conn = export.connect_from_env()
+        from pyspark.sql import SparkSession
+        spark = SparkSession.builder.appName("mig-export").getOrCreate()
+        m = export.export(conn, args.table, disc["columns"], validation.scope_for(v, run_date), run_date, out, spark)
+    except export.ExportError as e:
+        fail(str(e))
+    print(f"{args.table}: exported {m['row_count']} row(s) for {run_date} to {out}.")
+
+
 def cmd_reconcile(args) -> None:
-    from .reconcile import reconcile_paths  # imported here so pyspark is only needed for this step
+    from . import export, validation
+    from .reconcile import reconcile
 
     s = state()
     try:
         s.require_stage(args.table, ["reviewed", "in_parallel_run"])
     except GateError as e:
         fail(str(e))
-    result = reconcile_paths(args.old, args.new, args.keys.split(","), fmt=args.format)
-    runs_file = _output() / args.table / "reconciliation.json"
+    v, disc, vhash = _validation_ready(s, args.table)
+    run_date = _run_date(args.run_date)
+    old_path = Path(args.old) if args.old else _root() / "exports" / args.table / run_date / "teradata"
+    try:
+        manifest = export.read_manifest(old_path)
+    except export.ExportError as e:
+        fail(str(e))
+    if manifest["table"] != args.table or manifest["run_date"] != run_date:
+        fail(f"{old_path} is the export of {manifest['table']} for {manifest['run_date']}, "
+             f"not {args.table} for {run_date}")
+
+    from pyspark.sql import SparkSession
+    spark = SparkSession.builder.appName("mig-reconcile").getOrCreate()
+    old = spark.read.parquet(str(old_path))
+    if old.count() != manifest["row_count"]:
+        fail(f"{old_path} holds {old.count()} row(s) but its manifest says {manifest['row_count']}: "
+             "export again")
+    new = spark.read.format(args.format).load(args.new)
+    result = reconcile(old, new, v, disc.get("columns") or {}, disc.get("pii") or [],
+                       validation.scope_for(v, run_date))
+    result.update({"run_date": run_date, "validation_hash": vhash, "teradata_export": str(old_path),
+                   "pyspark_output": str(args.new)})
+
+    out_dir = _output() / args.table
+    out_dir.mkdir(parents=True, exist_ok=True)
+    runs_file = out_dir / "reconciliation.json"
     runs = json.loads(runs_file.read_text(encoding="utf-8")) if runs_file.exists() else []
     runs.append(result)
-    runs_file.write_text(json.dumps(runs, indent=2) + "\n", encoding="utf-8")
+    runs_file.write_text(json.dumps(runs, indent=2, default=str) + "\n", encoding="utf-8")
+
     needed = int(load_config().get("clean_runs_required", 10))
-    clean = 0
-    for r in reversed(runs):            # count clean runs since the last difference
-        if r["clean"]:
-            clean += 1
-        else:
+    dates = set()
+    for r in reversed(runs):     # clean runs since the last difference, on this validation file
+        if not r["clean"] or r.get("validation_hash") != vhash:
             break
-    stage = "reconciled" if clean >= needed else "in_parallel_run"
+        dates.add(r["run_date"])
+    stage = "reconciled" if len(dates) >= needed else "in_parallel_run"
     s.set_stage(args.table, stage)
-    verdict = "CLEAN" if result["clean"] else "DIFFERENCES FOUND"
-    print(f"{args.table}: {verdict}. Clean runs in a row: {clean}/{needed}. Stage: {stage}.")
-    if not result["clean"]:
-        print(json.dumps(result, indent=2))
+    print(f"{args.table} {run_date}: {'CLEAN' if result['clean'] else 'DIFFERENCES FOUND'}. "
+          f"Rows: Teradata {result['rows']['teradata']}, PySpark {result['rows']['pyspark']}. "
+          f"Clean run dates in a row: {len(dates)}/{needed}. Stage: {stage}.")
+    for name, sg in result["segments"].items():
+        print(f"  segment {name}: {sg['rows_teradata']} vs {sg['rows_pyspark']} rows, "
+              f"{sg['missing_in_pyspark']} missing, {sg['extra_in_pyspark']} extra, "
+              f"{sg['rows_with_differences']} with differences")
+    for reason in result["reasons"]:
+        print(f"  - {reason}")
+    if result["samples"]["differences"]:
+        print("  Sample differences (PII shown as #hash):")
+        for d in result["samples"]["differences"][:5]:
+            print(f"    {d['key']} {d['column']}: Teradata {d['teradata']!r}, PySpark {d['pyspark']!r}")
+    print(f"  Full result: {runs_file.relative_to(_root())}")
 
 
 def _pending_items():
@@ -695,7 +833,9 @@ def cmd_status(args) -> None:
 
 
 def cmd_history(args) -> None:
-    for d in state().history(args.table):
+    from .validation import decision_id
+    s = state()
+    for d in sorted(s.history(args.table) + s.history(decision_id(args.table)), key=lambda r: r["decision_id"]):
         print(f"{d['created_at']}  {d['status']:10} {d['disposition'] or '':8} "
               f"{d['actor']} ({d['actor_role']})  {d['analysis_hash'][:19]}...  {d['reason'] or ''}")
 
@@ -762,9 +902,19 @@ def main(argv: list[str] | None = None) -> None:
     sp = sub.add_parser("record-review"); sp.add_argument("table")
     sp.add_argument("--as", dest="user", required=True); sp.set_defaults(func=cmd_record_review)
 
-    sp = sub.add_parser("reconcile"); sp.add_argument("table")
-    sp.add_argument("--old", required=True); sp.add_argument("--new", required=True)
-    sp.add_argument("--keys", required=True); sp.add_argument("--format", default="parquet")
+    sp = sub.add_parser("validation", help="draft (if missing) and check records/<TABLE>/validation.yaml")
+    sp.add_argument("table"); sp.set_defaults(func=cmd_validation)
+    sp = sub.add_parser("approve-validation", help="the owner approves the validation file (human-only)")
+    sp.add_argument("table"); sp.add_argument("--as", dest="user", required=True)
+    sp.add_argument("--reason"); sp.set_defaults(func=cmd_approve_validation)
+    sp = sub.add_parser("export", help="export the Teradata table for one run date (credentials from env)")
+    sp.add_argument("table"); sp.add_argument("--run-date", required=True); sp.add_argument("--out")
+    sp.set_defaults(func=cmd_export)
+    sp = sub.add_parser("reconcile", help="compare the Teradata export with the PySpark output")
+    sp.add_argument("table"); sp.add_argument("--run-date", required=True)
+    sp.add_argument("--old", help="the export folder (default exports/<TABLE>/<run date>/teradata)")
+    sp.add_argument("--new", required=True, help="the PySpark output")
+    sp.add_argument("--format", default="parquet", help="format of the PySpark output")
     sp.set_defaults(func=cmd_reconcile)
 
     sp = sub.add_parser("status"); sp.add_argument("--wave", type=int); sp.set_defaults(func=cmd_status)
@@ -772,12 +922,13 @@ def main(argv: list[str] | None = None) -> None:
 
     args = p.parse_args(argv)
     args.func(args)
-    if args.cmd in ("register", "approve", "reject", "record-conversion", "record-review", "reconcile") or \
+    if args.cmd in ("register", "approve", "reject", "record-conversion", "record-review", "reconcile",
+                    "validation", "approve-validation") or \
             (args.cmd == "override" and args.apply):
         _table_blocks(getattr(args, "tables", None) or [args.table])
     # every command that moves a table ends by saying what is now waiting on people
     if args.cmd in ("scan", "register", "record-analysis", "approve", "reject",
-                    "record-conversion", "record-review", "reconcile"):
+                    "record-conversion", "record-review", "reconcile", "approve-validation"):
         _footer()
 
 

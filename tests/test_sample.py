@@ -77,19 +77,26 @@ def _sample_frames(spark):
     return rs, bk, th, spark.createDataFrame(recs, target)
 
 
+def _reconcile(old, new):
+    """Compare as mig reconcile does: Teradata facts (case, PII) from the fixture's discovery record."""
+    import json
+    from mig.reconcile import reconcile
+    disc = json.loads((ROOT / "tests/fixtures/records/DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR/discovery.json").read_text())
+    v = {"keys": ["BOOKING_ITEM_ID"], "ignore": [], "tolerances": {}, "segments": [], "scope": None}
+    return reconcile(old, new, v, disc["columns"], disc["pii"])
+
+
 def test_converted_job_matches_expected_teradata_output(spark):
-    from mig.reconcile import reconcile_dataframes
     rs, bk, th, old = _sample_frames(spark)
     job = rs.load_job()
     new = job.build(spark, {"booking_item": bk, "member_tier_hist": th,
                             "run_date": date(2026, 12, 15)}).select(job.OUTPUT_COLUMNS)
-    assert reconcile_dataframes(old, new, ["BOOKING_ITEM_ID"])["clean"]
+    assert _reconcile(old, new)["clean"]
 
 
 def test_reconciliation_catches_case_sensitive_join(spark):
     """A naive line-by-line translation joins MEMBER_ID case-sensitively: one booking loses its tier."""
     from pyspark.sql import Window, functions as F
-    from mig.reconcile import reconcile_dataframes
     rs, bk, th, old = _sample_frames(spark)
     w = Window.partitionBy("MEMBER_ID").orderBy(F.col("EFFECTIVE_DT").desc(), F.col("LOAD_TS").desc())
     tier = th.withColumn("rn", F.row_number().over(w)).filter("rn = 1").select("MEMBER_ID", "TIER_CODE")
@@ -98,6 +105,6 @@ def test_reconciliation_catches_case_sensitive_join(spark):
              .select("BOOKING_ITEM_ID", "PNR", "MEMBER_ID", "FLIGHT_DATE",
                      F.concat(F.trim("ORIGIN"), F.lit("-"), F.trim("DESTINATION")).alias("ROUTE"),
                      "CABIN", "FARE_AMOUNT", "TIER_CODE", F.lit(date(2026, 12, 15)).alias("LOAD_DT")))
-    r = reconcile_dataframes(old, naive, ["BOOKING_ITEM_ID"])
+    r = _reconcile(old, naive)
     assert not r["clean"]
     assert r["columns_with_differences"] == {"TIER_CODE": 1}

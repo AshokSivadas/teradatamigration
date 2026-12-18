@@ -8,6 +8,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from . import validation
+
 ENGINEERS = "engineers"
 
 
@@ -72,18 +74,33 @@ def compute(s, records_dir: Path, output_dir: Path, clean_runs_required: int = 1
                     "the reviewer agent compares the job with the Teradata code; an engineer reads it and signs off",
                     label="REVIEW")
         elif stage in ("reviewed", "in_parallel_run"):
+            vstate, vproblems, _ = validation.status(s, records_dir, t)
             run = _last_reconcile(output_dir, t)
-            if run and not run.get("clean"):
+            if vstate == "missing":
+                add(eng, "task", "draft the validation file", f"python -m mig validation {t}",
+                    "keys, ignored columns, tolerances and segments for the comparison with Teradata")
+            elif vstate == "invalid":
+                add(eng, "task", "complete the validation file",
+                    f"edit records/{t}/validation.yaml, then python -m mig validation {t}",
+                    "; ".join(vproblems[:3]) + (" ..." if len(vproblems) > 3 else ""), label="VALIDATION FILE")
+            elif vstate == "unapproved":
+                add(owner, "approval", "approve the validation file",
+                    f"python -m mig approve-validation {t} --as {owner} --reason \"...\"",
+                    "it decides the keys, the columns left out and the tolerances of the comparison",
+                    label="VALIDATION APPROVAL")
+            elif run and not run.get("clean"):
                 add(eng, "task", "investigate reconciliation differences",
-                    f"see output/pyspark/{t}/reconciliation.json", "the last run did not match Teradata",
+                    f"see output/pyspark/{t}/reconciliation.json; fix the job (/convert) or raise it with {owner}",
+                    "; ".join(run.get("reasons", [])[:3]) or "the last run did not match Teradata",
                     label="INVESTIGATE")
             else:
-                add(eng, "task", "next parallel-run reconciliation",
-                    f"python -m mig reconcile {t} --old <teradata export> --new <shadow output> --keys <KEY>",
-                    f"{clean_runs_required} clean runs in a row are needed")
+                add(eng, "task", "run the next parallel-run reconciliation",
+                    f"python -m mig export {t} --run-date <YYYY-MM-DD>, then "
+                    f"python -m mig reconcile {t} --run-date <YYYY-MM-DD> --new <PySpark output>",
+                    f"{clean_runs_required} clean runs on different run dates are needed")
         elif stage == "reconciled":
             add(owner, "approval", "decide the cutover", "(cutover command not built yet)",
-                f"{clean_runs_required} clean runs in a row reached", label="CUTOVER DECISION")
+                f"{clean_runs_required} clean runs on different run dates reached", label="CUTOVER DECISION")
     return items
 
 

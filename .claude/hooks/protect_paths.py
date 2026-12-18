@@ -3,7 +3,8 @@
 
 Blocks (exit 2, reason on stderr so Claude sees it):
   - files owned by a mig command, for every session: overrides (mig correct), scan outputs (mig scan),
-    registered records (mig register), reconciliation results (mig reconcile), the state database,
+    registered records (mig register), Teradata exports (mig export), reconciliation results
+    (mig reconcile), the state database,
     the copy of the source estate, and these hooks
   - writes by a subagent outside its own area (agent_type is sent for subagents)
 """
@@ -22,6 +23,7 @@ OWNED = [  # (pattern, the command that writes it)
     ("records/*/history/*", "the mig commands"),
     ("records/*/task_*.json", "python -m mig analyse / convert"),
     ("output/pyspark/*/reconciliation.json", "python -m mig reconcile"),
+    ("exports/*", "python -m mig export"),
     ("output/pyspark/*/conversion_record.json", "python -m mig record-conversion"),
     ("state.db", "the mig commands"),
     ("sample/teradata/*", "nobody: it is a copy of the source estate"),

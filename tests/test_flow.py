@@ -340,7 +340,17 @@ def test_every_step_says_whether_a_person_must_act(ws, capsys):
 
     main(["review", TABLE]); write_review(ws)
     out = run("record-review", TABLE, "--as", "an.engineer")
-    assert "NEXT STEP (no human decision needed): next parallel-run reconciliation" in out
+    assert "NEXT STEP (no human decision needed): draft the validation file" in out
+
+    out = run("validation", TABLE)
+    assert "ACTION NEEDED - VALIDATION FILE: an.engineer must complete the validation file" in out
+    import yaml
+    vf = ws["work"] / "records" / TABLE / "validation.yaml"
+    v = yaml.safe_load(vf.read_text()); v["keys"] = ["BOOKING_ITEM_ID"]; vf.write_text(yaml.safe_dump(v))
+    out = run("validation", TABLE)
+    assert "ACTION NEEDED - VALIDATION APPROVAL: loyalty.owner must approve the validation file" in out
+    out = run("approve-validation", TABLE, "--as", "loyalty.owner")
+    assert "NEXT STEP (no human decision needed): run the next parallel-run reconciliation" in out
 
     st = State(ws["work"] / "state.db")
     st.set_stage(TABLE, "in_parallel_run")

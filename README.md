@@ -31,13 +31,16 @@ mig/                     coordinator and tools
     ddl.py, sql.py       DDL columns, statement splitting and parsing
   state.py               decisions (insert-only), status, owners
   evidence.py            checks every citation exists at its commit
-  reconcile.py           compares old and new outputs (PySpark)
+  validation.py          the validation file: draft, checks, approval status
+  export.py              Teradata table -> Parquet for one run date (credentials from env)
+  reconcile.py           compares the Teradata export with the PySpark output (PySpark)
   hashing.py             fingerprints
 CLAUDE.md                project rules Claude Code loads in this repository
 schemas/                 discovery and analysis record formats
 .claude/agents/          designer.md, converter.md, reviewer.md
 .claude/skills/convert/SKILL.md               /convert: task, converter agent, record-conversion
 .claude/skills/review/SKILL.md                /review: task, reviewer agent, check-review (never signs off)
+.claude/skills/reconcile/SKILL.md             /reconcile: validation file, export, compare, explain
 .claude/skills/analyse/SKILL.md               /analyse: task, designer agent, record-analysis
 .claude/skills/pending/SKILL.md               /pending: what is waiting on people
 .claude/skills/teradata-to-pyspark/SKILL.md   shared conversion rules
@@ -53,7 +56,8 @@ sample/teradata/         copy of teradata-informatica-repo, used by the tests
 sample/pyspark_example/  example PySpark job and tests (older job layout), used by the reconcile tests
 sample/run_sample.py     runs the example job offline against the seed data
 scripts/run_on_teradata_trial.py   runs the sample against a live Teradata system
-records/<table>/         scan, discovery and analysis records (with history)
+records/<table>/         scan, discovery and analysis records (with history); validation.yaml
+exports/<table>/<date>/  Teradata exports for the parallel run (not in Git)
 output/pyspark/<table>/  converter's jobs, tests, coverage and notes; review; reconciliation runs
 tests/                   coordinator, reconciliation and sample tests
 ```
@@ -89,7 +93,11 @@ python -m mig review <TABLE>                  # task for the reviewer agent
 #                                               reviewer agent writes output/pyspark/<TABLE>/review.json
 python -m mig check-review <TABLE>            # complete and consistent? signs nothing off
 python -m mig record-review <TABLE> --as <engineer>   # a person signs off
-python -m mig reconcile <TABLE> --old <teradata export> --new <shadow output> --keys <KEY>
+#                                               in Claude Code: /reconcile <TABLE>
+python -m mig validation <TABLE>              # drafts + checks records/<TABLE>/validation.yaml
+python -m mig approve-validation <TABLE> --as <owner>   # the owner approves it (human-only)
+python -m mig export <TABLE> --run-date YYYY-MM-DD      # TD_HOST/TD_USER/TD_PASSWORD from env
+python -m mig reconcile <TABLE> --run-date YYYY-MM-DD --new <PySpark output>
 python -m mig status
 python -m mig pending [--as <person>]         # what is waiting on people; in Claude Code: /pending
 ```
@@ -105,6 +113,8 @@ python -m mig pending [--as <person>]         # what is waiting on people; in Cl
 | analysed, latest decision rejected | engineers | rework the analysis with the owner's reason as a note |
 | approved | engineers | convert |
 | converted | engineers | review |
+| reviewed / in parallel run, no or incomplete validation file | engineers | draft and complete it (`mig validation`) |
+| reviewed / in parallel run, validation file not approved as it is | the owner | approve the validation file |
 | reviewed / in parallel run | engineers | next reconciliation run, or investigate differences |
 | reconciled | the owner | cutover decision |
 
@@ -126,9 +136,11 @@ check, `NEXT STEP` when nobody's judgement is needed:
 | `override` | ACTION NEEDED - APPROVAL (the owner) |
 | `record-conversion` | ACTION NEEDED - REVIEW (run /review; an engineer signs off) |
 | `check-review` | ACTION NEEDED - FIX (mismatches) or REVIEW SIGN-OFF (an engineer runs record-review) |
+| `validation` with problems | ACTION NEEDED - VALIDATION FILE (an engineer completes it) |
+| `validation` with no problems | ACTION NEEDED - VALIDATION APPROVAL (the owner) |
 | `reconcile` with differences | ACTION NEEDED - INVESTIGATE |
 | `reconcile` reaching the clean runs needed | ACTION NEEDED - CUTOVER DECISION (the owner) |
-| `register`, `approve`, `record-review`, a clean reconcile run | NEXT STEP (no human decision needed) |
+| `register`, `approve`, `approve-validation`, a clean reconcile run | NEXT STEP (no human decision needed) |
 
 The skills and commands end their answer with that block, word for word.
 
@@ -268,6 +280,30 @@ python sample/run_sample.py          # example job on the seed data -> sample/ou
 `tests/test_sample.py` checks the example job against `sample/expected_teradata_output.csv` and that
 reconciliation catches a case-sensitive join. `mig reconcile` itself runs only for a table that has
 been through review in the workflow.
+
+## Parallel run and reconciliation
+
+1. `mig validation <TABLE>` drafts `records/<TABLE>/validation.yaml` from the discovery record:
+   one segment per producer when every producer writes a fixed key prefix (`'FLT-' || ...`), and
+   clock columns (CURRENT_TIMESTAMP, CURRENT_DATE) proposed as ignored. An engineer names the key
+   (and a `scope`, if the comparison is per day). The command checks every rule: keys and columns
+   exist, every ignored column has a reason, tolerances only on numeric columns, segments on a key
+   column, the scope is a plain predicate with at most a `{run_date}` placeholder.
+2. The owner approves it: `mig approve-validation`. The approval is of the file's content; any change
+   to keys, ignored columns, tolerances, segments or scope needs approval again.
+3. `mig export <TABLE> --run-date D` reads the table (with the scope) through `teradatasql`, using
+   `TD_HOST`, `TD_USER`, `TD_PASSWORD` from the environment only, and writes Parquet plus
+   `_export_manifest.json` (query, run date, row count; no data) to `exports/<TABLE>/<D>/teradata`.
+   An export is never overwritten.
+4. `mig reconcile <TABLE> --run-date D --new <PySpark output>` refuses an export whose row count
+   differs from its manifest, then compares. Teradata facts come from discovery and cannot be
+   switched off: text compared with trailing spaces trimmed, NOT CASESPECIFIC columns in lower case,
+   PII columns shown only as a short hash. A run is clean only with the same columns, no missing,
+   extra or differing rows, no duplicate keys on either side, every row in a segment, and at least
+   one row. Each run is added to `output/pyspark/<TABLE>/reconciliation.json`.
+5. The table is `reconciled` after `clean_runs_required` clean runs (config.yaml) on different run
+   dates in a row, with the same approved validation file. A difference, or a changed file, starts
+   the count again. Then the owner decides the cutover (cutover is not built yet).
 
 ## Corrections
 
