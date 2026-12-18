@@ -4,6 +4,10 @@ Credentials come only from the environment (TD_HOST, TD_USER, TD_PASSWORD): neve
 argument or a prompt. The columns and their types come from the registered discovery record, so the
 export reads exactly the columns the migration is about, typed as the DDL says.
 
+With --from-file, the rows come from a CSV file instead of Teradata (a hand-checked baseline, or
+extracts a client sent). The manifest then says `source: file` with the file's hash, and every
+reconciliation run that uses it says so: such a run is not a comparison with Teradata itself.
+
 Next to the Parquet files it writes _export_manifest.json: the query, the run date, the row count and
 when. It holds no data. `mig reconcile` refuses an export whose row count does not match its manifest
 (a partial or edited export).
@@ -87,8 +91,67 @@ def export(conn, table: str, columns: dict, scope: str | None, run_date: str, ou
     cur.close()
     if rows == 0:
         spark.createDataFrame([], schema).write.mode("append").parquet(str(out))
-    manifest = {"table": table, "run_date": run_date, "query": sql, "columns": [c.upper() for c in names],
+    manifest = {"table": table, "run_date": run_date, "source": "teradata", "query": sql, "columns": [c.upper() for c in names],
                 "row_count": rows, "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    (out / MANIFEST).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    return manifest
+
+
+def _typed(ddl_type: str, v: str | None):
+    import datetime as dt
+    from decimal import Decimal, InvalidOperation
+
+    if v is None:
+        return None
+    base = ddl_type.upper().replace(" ", "").split("(")[0]
+    try:
+        if base in ("BYTEINT", "SMALLINT", "INT", "INTEGER", "BIGINT"):
+            return int(v)
+        if base in ("DECIMAL", "NUMERIC", "NUMBER"):
+            return Decimal(v)
+        if base in ("FLOAT", "REAL", "DOUBLE"):
+            return float(v)
+        if base == "DATE":
+            return dt.date.fromisoformat(v)
+        if base == "TIMESTAMP":
+            return dt.datetime.fromisoformat(v)
+    except (ValueError, InvalidOperation) as e:
+        raise ExportError(f"{v!r} is not a valid {ddl_type}") from e
+    return v
+
+
+def from_file(path: Path, table: str, columns: dict, run_date: str, out: Path, spark) -> dict:
+    """Load a CSV baseline (header = the table's columns; an empty field is NULL) as an export."""
+    import csv
+    import hashlib
+    from pyspark.sql import types as T
+
+    if out.exists() and any(out.iterdir()):
+        raise ExportError(f"{out} is not empty; exports are never overwritten")
+    if not path.exists():
+        raise ExportError(f"{path} not found")
+    meta = {c.upper(): m for c, m in columns.items()}
+    with path.open(newline="", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        header = [h.upper() for h in (reader.fieldnames or [])]
+        if missing := sorted(set(meta) - set(header)):
+            raise ExportError(f"{path.name} lacks column(s) of {table}: {', '.join(missing)}")
+        if extra := sorted(set(header) - set(meta)):
+            raise ExportError(f"{path.name} has column(s) not in {table}: {', '.join(extra)}")
+        names = list(meta)
+        rows = []
+        for n, r in enumerate(reader, 2):
+            r = {k.upper(): (v if v != "" else None) for k, v in r.items()}
+            try:
+                rows.append(tuple(_typed(meta[c].get("type", ""), r[c]) for c in names))
+            except ExportError as e:
+                raise ExportError(f"{path.name} line {n}: {e}") from e
+    schema = T.StructType([T.StructField(c, spark_type(meta[c].get("type", "")), True) for c in names])
+    spark.createDataFrame(rows, schema).write.mode("append").parquet(str(out))
+    manifest = {"table": table, "run_date": run_date, "source": "file", "file": str(path),
+                "file_sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "columns": names,
+                "row_count": len(rows), "note": "baseline from a file, not a Teradata run",
+                "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     (out / MANIFEST).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     return manifest
 

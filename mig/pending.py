@@ -136,6 +136,9 @@ def compute(s, records_dir: Path, output_dir: Path, clean_runs_required: int = 1
                     f"{clean_runs_required} clean runs on different run dates are needed")
         elif stage == "reconciled":
             blockers = cutover_blockers(s, records_dir, t)
+            run = _last_reconcile(output_dir, t)
+            if run and run.get("baseline") == "file":
+                blockers.insert(0, "the clean runs compare with a file baseline, not with Teradata itself")
             add(owner, "info", "decide the cutover with the business (outside this tool)",
                 "parallel run continues: keep running python -m mig export / reconcile each run date",
                 "; ".join(blockers) if blockers else f"{clean_runs_required} clean run dates; nothing else blocks it",

@@ -32,6 +32,8 @@ commands, and explain the result. You never approve the validation file, never e
    `python -m mig export <TABLE> --run-date YYYY-MM-DD`
    then `python -m mig reconcile <TABLE> --run-date YYYY-MM-DD --new <PySpark output>`.
    Never ask for, type or store the Teradata password.
+   Without a Teradata system: `python -m mig export <TABLE> --run-date YYYY-MM-DD --from-file <csv>`.
+   Always say in your answer that such a run compares with a file, not with Teradata.
 
 5. Explain the result in a few lines: CLEAN or DIFFERENCES FOUND, rows on each side, each segment, and
    each reason. PII appears only as `#hash`; never try to recover it.

@@ -24,6 +24,7 @@ Usage (from the repository root):
   python -m mig validation <TABLE>                     # draft + check records/<TABLE>/validation.yaml
   python -m mig approve-validation <TABLE> --as <owner> [--reason "..."]   # human-only
   python -m mig export <TABLE> --run-date YYYY-MM-DD   # Teradata -> Parquet; TD_HOST/TD_USER/TD_PASSWORD from env
+  python -m mig export <TABLE> --run-date YYYY-MM-DD --from-file <csv>   # a file baseline, marked as not Teradata
   python -m mig reconcile <TABLE> --run-date YYYY-MM-DD --new <PySpark output> [--old <export>]
   python -m mig status [--wave N]
   python -m mig history <TABLE>
@@ -704,13 +705,20 @@ def cmd_export(args) -> None:
     run_date = _run_date(args.run_date)
     out = Path(args.out) if args.out else _root() / "exports" / args.table / run_date / "teradata"
     try:
-        conn = export.connect_from_env()
         from pyspark.sql import SparkSession
-        spark = SparkSession.builder.appName("mig-export").getOrCreate()
-        m = export.export(conn, args.table, disc["columns"], validation.scope_for(v, run_date), run_date, out, spark)
+        if args.from_file:
+            spark = SparkSession.builder.appName("mig-export").getOrCreate()
+            m = export.from_file(Path(args.from_file), args.table, disc["columns"], run_date, out, spark)
+        else:
+            conn = export.connect_from_env()
+            spark = SparkSession.builder.appName("mig-export").getOrCreate()
+            m = export.export(conn, args.table, disc["columns"], validation.scope_for(v, run_date),
+                              run_date, out, spark)
     except export.ExportError as e:
         fail(str(e))
     print(f"{args.table}: exported {m['row_count']} row(s) for {run_date} to {out}.")
+    if m["source"] == "file":
+        print(f"  Baseline from {args.from_file}: NOT a Teradata run. Every reconciliation against it says so.")
 
 
 def cmd_reconcile(args) -> None:
@@ -744,7 +752,7 @@ def cmd_reconcile(args) -> None:
     result = reconcile(old, new, v, disc.get("columns") or {}, disc.get("pii") or [],
                        validation.scope_for(v, run_date))
     result.update({"run_date": run_date, "validation_hash": vhash, "teradata_export": str(old_path),
-                   "pyspark_output": str(args.new)})
+                   "baseline": manifest.get("source", "teradata"), "pyspark_output": str(args.new)})
 
     out_dir = _output() / args.table
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -764,6 +772,11 @@ def cmd_reconcile(args) -> None:
     print(f"{args.table} {run_date}: {'CLEAN' if result['clean'] else 'DIFFERENCES FOUND'}. "
           f"Rows: Teradata {result['rows']['teradata']}, PySpark {result['rows']['pyspark']}. "
           f"Clean run dates in a row: {len(dates)}/{needed}. Stage: {stage}.")
+    if result["baseline"] == "file":
+        print(f"  Baseline: {manifest.get('file')} - a file, NOT a Teradata run.")
+    from_files = len({r["run_date"] for r in runs if r.get("baseline") == "file" and r.get("run_date") in dates})
+    if from_files:
+        print(f"  {from_files} of the clean run dates compare with a file baseline, not with Teradata.")
     for name, sg in result["segments"].items():
         print(f"  segment {name}: {sg['rows_teradata']} vs {sg['rows_pyspark']} rows, "
               f"{sg['missing_in_pyspark']} missing, {sg['extra_in_pyspark']} extra, "
@@ -910,6 +923,7 @@ def main(argv: list[str] | None = None) -> None:
     sp.add_argument("--reason"); sp.set_defaults(func=cmd_approve_validation)
     sp = sub.add_parser("export", help="export the Teradata table for one run date (credentials from env)")
     sp.add_argument("table"); sp.add_argument("--run-date", required=True); sp.add_argument("--out")
+    sp.add_argument("--from-file", help="a CSV baseline instead of Teradata (marked as such everywhere)")
     sp.set_defaults(func=cmd_export)
     sp = sub.add_parser("reconcile", help="compare the Teradata export with the PySpark output")
     sp.add_argument("table"); sp.add_argument("--run-date", required=True)

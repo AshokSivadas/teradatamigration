@@ -297,6 +297,10 @@ been through review in the workflow.
    `TD_HOST`, `TD_USER`, `TD_PASSWORD` from the environment only, and writes Parquet plus
    `_export_manifest.json` (query, run date, row count; no data) to `exports/<TABLE>/<D>/teradata`.
    An export is never overwritten.
+   Without a Teradata system, `mig export <TABLE> --run-date D --from-file <csv>` loads a baseline
+   file instead (for example `showcase/points_ledger/expected/`): same format, typed from the DDL,
+   but the manifest says `source: file`, and every reconcile run against it prints and records
+   that the baseline is a file, not a Teradata run.
 4. `mig reconcile <TABLE> --run-date D --new <PySpark output>` refuses an export whose row count
    differs from its manifest, then compares. Teradata facts come from discovery and cannot be
    switched off: text compared with trailing spaces trimmed, NOT CASESPECIFIC columns in lower case,

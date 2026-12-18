@@ -195,3 +195,48 @@ def test_reconcile_refuses_an_export_that_does_not_match_its_manifest(ws, spark,
     new = pyspark_output(spark, tmp_path / "n", rows("2026-12-01"))
     assert refused(["reconcile", TABLE, "--run-date", "2026-12-01", "--new", new])
     assert refused(["reconcile", TABLE, "--run-date", "2026-12-02", "--new", new])  # no export that day
+
+
+def test_a_file_baseline_is_loaded_typed_and_marked_as_not_teradata(ws, spark, tmp_path, capsys):
+    _reviewed(ws)
+    main(["validation", TABLE])
+    v = yaml.safe_load(vfile(ws).read_text())
+    v["keys"] = ["BOOKING_ITEM_ID"]
+    vfile(ws).write_text(yaml.safe_dump(v, sort_keys=False))
+    main(["approve-validation", TABLE, "--as", "loyalty.owner"])
+    csvf = tmp_path / "expected.csv"
+    csvf.write_text(",".join(COLS) + "\n" + "\n".join(
+        f"BI{i},PNR00{i},M{i},2026-12-01,LHR-DEL,Y,100.00,GOLD      ,2026-12-01" for i in range(3)) + "\n")
+    capsys.readouterr()
+    main(["export", TABLE, "--run-date", "2026-12-01", "--from-file", str(csvf)])
+    assert "NOT a Teradata run" in capsys.readouterr().out
+    new = pyspark_output(spark, tmp_path / "n", rows("2026-12-01"))
+    main(["reconcile", TABLE, "--run-date", "2026-12-01", "--new", new])
+    out = capsys.readouterr().out
+    assert "CLEAN" in out and "a file, NOT a Teradata run" in out
+    runs = json.loads((ws["work"] / "output/pyspark" / TABLE / "reconciliation.json").read_text())
+    assert runs[-1]["baseline"] == "file"
+
+
+def test_a_file_baseline_must_have_the_tables_columns_and_types(spark, tmp_path):
+    from mig import export as ex
+    cols = {"ID": {"type": "VARCHAR(5)"}, "N": {"type": "INTEGER"}}
+    bad = tmp_path / "a.csv"
+    bad.write_text("ID,X\n1,2\n")
+    with pytest.raises(ex.ExportError, match="lacks column"):
+        ex.from_file(bad, "T", cols, "2026-12-01", tmp_path / "o1", spark)
+    bad.write_text("ID,N\n1,two\n")
+    with pytest.raises(ex.ExportError, match="line 2"):
+        ex.from_file(bad, "T", cols, "2026-12-01", tmp_path / "o2", spark)
+
+
+def test_the_showcase_expected_ledger_loads_as_a_baseline(spark, tmp_path):
+    from pathlib import Path
+    from mig import export as ex
+    root = Path(__file__).resolve().parent.parent
+    disc = json.loads((root / "records/DM_LOYALTY.POINTS_LEDGER/discovery.json").read_text())
+    m = ex.from_file(root / "showcase/points_ledger/expected/points_ledger_after_2026-12-19.csv",
+                     "DM_LOYALTY.POINTS_LEDGER", disc["columns"], "2026-12-19", tmp_path / "o", spark)
+    df = spark.read.parquet(str(tmp_path / "o"))
+    assert m["row_count"] == 17 == df.count()
+    assert df.filter("LEDGER_ID = 'FLT-BI1007'").first()["POINTS"] is None
