@@ -12,6 +12,7 @@ system.
 
 | File | What |
 | --- | --- |
+| `RUNBOOK.md` | Every command of the showcase, in order, from a fresh clone |
 | `inputs/*.csv` | The four input tables, one row per line, as Teradata would hold them |
 | `inputs/runs.csv` | The four run dates and the partner batch loaded on each |
 | `expected/points_ledger_after_<date>.csv` | The ledger after both jobs ran on that date (cumulative) |
