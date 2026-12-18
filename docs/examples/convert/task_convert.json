@@ -1,0 +1,225 @@
+{
+  "table": "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR",
+  "analysis_hash": "sha256:3a44f5e5a6dcb3606de50165e89efe0a1277707d245e39232663a364da07eca8",
+  "approach": "like_for_like",
+  "write_to": "output/pyspark/DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR",
+  "human_edited": false,
+  "target_columns": {
+    "BOOKING_ITEM_ID": {
+      "type": "VARCHAR(20)",
+      "casespecific": false
+    },
+    "PNR": {
+      "type": "CHAR(6)",
+      "casespecific": false
+    },
+    "MEMBER_ID": {
+      "type": "VARCHAR(40)",
+      "casespecific": false
+    },
+    "FLIGHT_DATE": {
+      "type": "DATE"
+    },
+    "ROUTE": {
+      "type": "VARCHAR(7)",
+      "casespecific": false
+    },
+    "CABIN": {
+      "type": "CHAR(1)",
+      "casespecific": false
+    },
+    "FARE_AMOUNT": {
+      "type": "DECIMAL(12, 2)"
+    },
+    "TIER_CODE": {
+      "type": "CHAR(10)",
+      "casespecific": false
+    },
+    "LOAD_DT": {
+      "type": "DATE"
+    }
+  },
+  "pii": [
+    "MEMBER_ID",
+    "PNR"
+  ],
+  "allowed_reads": [
+    "ADS_DOMAIN.MEMBER_TIER_HIST",
+    "DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR",
+    "DM_ORDER.BOOKING_ITEM"
+  ],
+  "table_context": [
+    "DELETE at lines 10-10",
+    "LEFT JOIN (t) ON b.MEMBER_ID = t.MEMBER_ID",
+    "WHERE b.FLIGHT_DATE >= CURRENT_DATE - 400"
+  ],
+  "jobs": [
+    {
+      "job": "booking_item_member_attr",
+      "files": {
+        "job": "output/pyspark/DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR/job_booking_item_member_attr.py",
+        "tests": "output/pyspark/DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR/test_booking_item_member_attr.py"
+      },
+      "producers": [
+        {
+          "id": "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq",
+          "repo": "teradata-informatica-repo",
+          "file": "bteq/booking_item_member_attr.bteq",
+          "chain": [
+            "teradata-informatica-repo:azkaban/booking_item_member_attr.job",
+            "teradata-informatica-repo:scripts/run_booking_item_member_attr.sh",
+            "teradata-informatica-repo:bteq/booking_item_member_attr.bteq"
+          ],
+          "schedule": {
+            "job": "booking_item_member_attr",
+            "waits": [
+              "check_booking_item",
+              "check_member_tier_hist"
+            ]
+          },
+          "notes": "the BTEQ insert that builds the table"
+        }
+      ],
+      "output_columns": [
+        "BOOKING_ITEM_ID",
+        "PNR",
+        "MEMBER_ID",
+        "FLIGHT_DATE",
+        "ROUTE",
+        "CABIN",
+        "FARE_AMOUNT",
+        "TIER_CODE",
+        "LOAD_DT"
+      ],
+      "mapping": [
+        {
+          "target_column": "BOOKING_ITEM_ID",
+          "kind": "direct",
+          "sources": [
+            "DM_ORDER.BOOKING_ITEM.BOOKING_ITEM_ID"
+          ],
+          "rule": "b.BOOKING_ITEM_ID",
+          "steps": [],
+          "context": [],
+          "producer": "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq",
+          "start": 13,
+          "end": 42
+        },
+        {
+          "target_column": "PNR",
+          "kind": "direct",
+          "sources": [
+            "DM_ORDER.BOOKING_ITEM.PNR"
+          ],
+          "rule": "b.PNR",
+          "steps": [],
+          "context": [],
+          "producer": "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq",
+          "start": 13,
+          "end": 42
+        },
+        {
+          "target_column": "MEMBER_ID",
+          "kind": "direct",
+          "sources": [
+            "DM_ORDER.BOOKING_ITEM.MEMBER_ID"
+          ],
+          "rule": "b.MEMBER_ID",
+          "steps": [],
+          "context": [],
+          "producer": "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq",
+          "start": 13,
+          "end": 42
+        },
+        {
+          "target_column": "FLIGHT_DATE",
+          "kind": "direct",
+          "sources": [
+            "DM_ORDER.BOOKING_ITEM.FLIGHT_DATE"
+          ],
+          "rule": "b.FLIGHT_DATE",
+          "steps": [],
+          "context": [],
+          "producer": "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq",
+          "start": 13,
+          "end": 42
+        },
+        {
+          "target_column": "ROUTE",
+          "kind": "derived",
+          "sources": [
+            "DM_ORDER.BOOKING_ITEM.DESTINATION",
+            "DM_ORDER.BOOKING_ITEM.ORIGIN"
+          ],
+          "rule": "TRIM(b.ORIGIN) || '-' || TRIM(b.DESTINATION)",
+          "steps": [],
+          "context": [],
+          "producer": "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq",
+          "start": 13,
+          "end": 42
+        },
+        {
+          "target_column": "CABIN",
+          "kind": "direct",
+          "sources": [
+            "DM_ORDER.BOOKING_ITEM.CABIN"
+          ],
+          "rule": "b.CABIN",
+          "steps": [],
+          "context": [],
+          "producer": "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq",
+          "start": 13,
+          "end": 42
+        },
+        {
+          "target_column": "FARE_AMOUNT",
+          "kind": "direct",
+          "sources": [
+            "DM_ORDER.BOOKING_ITEM.FARE_AMOUNT"
+          ],
+          "rule": "b.FARE_AMOUNT",
+          "steps": [],
+          "context": [],
+          "producer": "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq",
+          "start": 13,
+          "end": 42
+        },
+        {
+          "target_column": "TIER_CODE",
+          "kind": "direct",
+          "sources": [
+            "ADS_DOMAIN.MEMBER_TIER_HIST.TIER_CODE"
+          ],
+          "rule": "t.TIER_CODE",
+          "steps": [],
+          "context": [
+            "T: QUALIFY ROW_NUMBER() OVER (PARTITION BY MEMBER_ID ORDER BY EFFECTIVE_DT DESC, LOAD_TS DESC) = 1"
+          ],
+          "producer": "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq",
+          "start": 13,
+          "end": 42
+        },
+        {
+          "target_column": "LOAD_DT",
+          "kind": "system",
+          "sources": [],
+          "rule": "CURRENT_DATE",
+          "steps": [],
+          "context": [],
+          "producer": "script:teradata-informatica-repo:bteq/booking_item_member_attr.bteq",
+          "start": 13,
+          "end": 42
+        }
+      ],
+      "corrections": []
+    }
+  ],
+  "items_to_cover": [
+    {
+      "id": "G1",
+      "text": "MEMBER_ID join is case-insensitive in Teradata"
+    }
+  ],
+  "coverage_file": "output/pyspark/DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR/coverage.json",
+  "notes_file": "output/pyspark/DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR/conversion_notes.md"
+}

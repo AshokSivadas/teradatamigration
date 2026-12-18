@@ -1,0 +1,9 @@
+{
+    "items": [
+        {
+            "id": "G1",
+            "test": "test_case_insensitive_member_join",
+            "how": "unit test"
+        }
+    ]
+}

@@ -60,6 +60,7 @@ records/<table>/         scan, discovery and analysis records (with history); va
 exports/<table>/<date>/  Teradata exports for the parallel run (not in Git)
 output/pyspark/<table>/  converter's jobs, tests, coverage and notes; review; reconciliation runs
 tests/                   coordinator, reconciliation and sample tests
+docs/examples/           example files of a step (test output, labelled as such)
 ```
 
 ## Set up
