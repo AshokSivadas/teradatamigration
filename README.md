@@ -61,6 +61,7 @@ exports/<table>/<date>/  Teradata exports for the parallel run (not in Git)
 output/pyspark/<table>/  converter's jobs, tests, coverage and notes; review; reconciliation runs
 tests/                   coordinator, reconciliation and sample tests
 docs/examples/           example files of a step (test output, labelled as such)
+showcase/points_ledger/  showcase data: inputs and hand-checked expected Teradata output for POINTS_LEDGER
 ```
 
 ## Set up

@@ -1,0 +1,7 @@
+MEMBER_ID,FULL_NAME,EMAIL,COUNTRY_CODE,JOIN_DATE,IS_ACTIVE,VALID_FROM,VALID_TO,IS_CURRENT
+M1001,Test Member One,member1@example.com,JO,2024-01-10,Y,2024-01-10,9999-12-31,Y
+M1002,Test Member Two,member2@example.com,AE,2024-02-11,Y,2024-02-11,9999-12-31,Y
+M1003,Test Member Three,member3@example.com,EG,2024-03-12,Y,2024-03-12,9999-12-31,y
+M1004,Test Member Four,old4@example.com,LB,2024-04-13,Y,2024-04-13,2026-05-31,N
+M1004,Test Member Four,member4@example.com,LB,2024-04-13,Y,2026-06-01,9999-12-31,Y
+M1005,Test Member Five,member5@example.com,SA,2024-05-14,N,2024-05-14,2026-10-31,N

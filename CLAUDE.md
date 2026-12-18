@@ -25,6 +25,7 @@ Approvals and decision overrides are human-only.
 | `state.db` | Stages, decisions, scans | `mig` commands only (not in Git) |
 | `sample/teradata/` | Copy of the source estate, for tests | nobody |
 | `sample/pyspark_example/` | Hand-checked example job, used by the reconcile tests | engineers |
+| `showcase/points_ledger/` | Showcase inputs and the hand-checked expected Teradata output (not a Teradata run) | engineers; `expected/` and `teradata_seed.sql` by `reference_model.py` |
 
 The source estate itself is in a separate repository (`teradata-informatica-repo`), cloned next to this
 one. Citations use `<repo>@<commit>:<path>:<start>-<end>`.
