@@ -21,6 +21,42 @@ def _last_reconcile(output_dir: Path, table: str) -> dict | None:
     return runs[-1] if runs else None
 
 
+def _record(records_dir: Path, table: str) -> dict | None:
+    for name in ("discovery.json", "scan.json"):
+        f = records_dir / table / name
+        if f.exists():
+            return json.loads(f.read_text(encoding="utf-8"))
+    return None
+
+
+def cutover_blockers(s, records_dir: Path, table: str) -> list[str]:
+    """Facts from the scan records that a cutover of `table` alone would break. Information only:
+    the cutover itself is a business decision taken outside this tool."""
+    me = _record(records_dir, table)
+    if not me:
+        return []
+
+    def producers(r):
+        return {r["producer"]["id"]} | {o["id"] for o in r.get("other_producers", [])}
+
+    mine, shared, readers = producers(me), [], []
+    for d in sorted(p for p in records_dir.iterdir() if p.is_dir() and p.name != table):
+        r = _record(records_dir, d.name)
+        if not r:
+            continue
+        stage = s.stage(d.name) or "not registered"
+        if producers(r) & mine and stage != "reconciled":
+            shared.append(f"{d.name} ({stage})")
+        if f"table:{table}" in r.get("reads", []) and stage != "reconciled":
+            readers.append(f"{d.name} ({stage})")
+    out = []
+    if shared:
+        out.append("shares its loading code with " + ", ".join(shared) + ": cut over together")
+    if readers:
+        out.append("read by " + ", ".join(readers) + " still loaded in Teradata: needs a copy back")
+    return out
+
+
 def compute(s, records_dir: Path, output_dir: Path, clean_runs_required: int = 10) -> list[dict]:
     items = []
     for row in s.all_status():
@@ -99,8 +135,11 @@ def compute(s, records_dir: Path, output_dir: Path, clean_runs_required: int = 1
                     f"python -m mig reconcile {t} --run-date <YYYY-MM-DD> --new <PySpark output>",
                     f"{clean_runs_required} clean runs on different run dates are needed")
         elif stage == "reconciled":
-            add(owner, "approval", "decide the cutover", "(cutover command not built yet)",
-                f"{clean_runs_required} clean runs on different run dates reached", label="CUTOVER DECISION")
+            blockers = cutover_blockers(s, records_dir, t)
+            add(owner, "info", "decide the cutover with the business (outside this tool)",
+                "parallel run continues: keep running python -m mig export / reconcile each run date",
+                "; ".join(blockers) if blockers else f"{clean_runs_required} clean run dates; nothing else blocks it",
+                label="CUTOVER DECISION")
     return items
 
 

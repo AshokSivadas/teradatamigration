@@ -117,7 +117,7 @@ python -m mig pending [--as <person>]         # what is waiting on people; in Cl
 | reviewed / in parallel run, no or incomplete validation file | engineers | draft and complete it (`mig validation`) |
 | reviewed / in parallel run, validation file not approved as it is | the owner | approve the validation file |
 | reviewed / in parallel run | engineers | next reconciliation run, or investigate differences |
-| reconciled | the owner | cutover decision |
+| reconciled | the owner, with the business | cutover decision, taken outside this tool; the parallel run continues meanwhile; blockers listed (tables sharing the loading code, readers still in Teradata) |
 
 `--as <owner>` shows only that owner's decisions; `--as engineers` the team's tasks. Every command that
 moves a table (`scan`, `register`, `record-analysis`, `approve`, `reject`, `override`,
@@ -140,7 +140,7 @@ check, `NEXT STEP` when nobody's judgement is needed:
 | `validation` with problems | ACTION NEEDED - VALIDATION FILE (an engineer completes it) |
 | `validation` with no problems | ACTION NEEDED - VALIDATION APPROVAL (the owner) |
 | `reconcile` with differences | ACTION NEEDED - INVESTIGATE |
-| `reconcile` reaching the clean runs needed | ACTION NEEDED - CUTOVER DECISION (the owner) |
+| `reconcile` reaching the clean runs needed | ACTION NEEDED - CUTOVER DECISION (the owner with the business, outside this tool) |
 | `register`, `approve`, `approve-validation`, a clean reconcile run | NEXT STEP (no human decision needed) |
 
 The skills and commands end their answer with that block, word for word.
@@ -304,7 +304,10 @@ been through review in the workflow.
    one row. Each run is added to `output/pyspark/<TABLE>/reconciliation.json`.
 5. The table is `reconciled` after `clean_runs_required` clean runs (config.yaml) on different run
    dates in a row, with the same approved validation file. A difference, or a changed file, starts
-   the count again. Then the owner decides the cutover (cutover is not built yet).
+   the count again. Then the owner decides the cutover with the business, outside this tool. Until
+   then the parallel run continues: `export` and `reconcile` still run on a reconciled table, and one
+   difference sends it back to `in_parallel_run`. `/pending` lists what a cutover of the table alone
+   would break: tables that share its loading code, and tables still in Teradata that read it.
 
 ## Corrections
 

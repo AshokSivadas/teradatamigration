@@ -143,7 +143,24 @@ def test_parallel_run_needs_an_approved_validation_file_and_clean_runs_on_differ
     run("2026-12-03", rows("2026-12-03"), rows("2026-12-03"))
     out = run("2026-12-04", rows("2026-12-04"), rows("2026-12-04"))
     assert "Clean run dates in a row: 2/2" in out and stage() == "reconciled"
-    assert "ACTION NEEDED - CUTOVER DECISION: loyalty.owner" in out
+    assert "ACTION NEEDED - CUTOVER DECISION: loyalty.owner must decide the cutover with the business" in out
+
+    # 7. No cutover yet: the parallel run goes on; a difference sends the table back.
+    out = run("2026-12-05", rows("2026-12-05"), rows("2026-12-05"))
+    assert "Clean run dates in a row: 3/2" in out and stage() == "reconciled"
+    out = run("2026-12-06", rows("2026-12-06"), rows("2026-12-06", fare="1.00"))
+    assert "DIFFERENCES FOUND" in out and stage() == "in_parallel_run"
+
+
+def test_cutover_blockers_come_from_the_scan_records(tmp_path):
+    from pathlib import Path
+    from mig.pending import cutover_blockers
+    from mig.state import State
+    s = State(tmp_path / "state.db")
+    records = Path(__file__).resolve().parent.parent / "records"
+    b = cutover_blockers(s, records, "DM_LOYALTY.POINTS_LEDGER")
+    assert b == ["shares its loading code with DM_LOYALTY.POINTS_BALANCE (not registered): cut over together",
+                 "read by DM_LOYALTY.POINTS_BALANCE (not registered) still loaded in Teradata: needs a copy back"]
 
 
 def test_a_changed_validation_file_needs_approval_again(ws, capsys):

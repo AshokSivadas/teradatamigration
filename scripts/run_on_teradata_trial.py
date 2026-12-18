@@ -18,7 +18,7 @@ Usage (repository root):
   pip install teradatasql pyarrow
   python scripts/run_on_teradata_trial.py --setup --run-date 2026-12-15
   python sample/run_sample.py
-  python -m mig reconcile DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR --old sample/out/old --new sample/out/new --keys BOOKING_ITEM_ID
+  python -m pytest -q tests/test_sample.py   # compares them with mig.reconcile
 """
 from __future__ import annotations
 

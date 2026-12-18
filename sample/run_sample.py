@@ -9,8 +9,7 @@ Old side (Teradata output), in order of preference:
 New side: the converted PySpark job, run on the same seed rows.
 
 Usage (repository root):  python sample/run_sample.py
-Then:                     python -m mig reconcile DM_DOMAIN.BOOKING_ITEM_MEMBER_ATTR \
-                              --old sample/out/old --new sample/out/new --keys BOOKING_ITEM_ID
+Then:                     python -m pytest -q tests/test_sample.py   (compares them with mig.reconcile)
 """
 from __future__ import annotations
 

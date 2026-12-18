@@ -697,7 +697,7 @@ def cmd_export(args) -> None:
     from . import export, validation
     s = state()
     try:
-        s.require_stage(args.table, ["reviewed", "in_parallel_run"])
+        s.require_stage(args.table, ["reviewed", "in_parallel_run", "reconciled"])
     except GateError as e:
         fail(str(e))
     v, disc, _ = _validation_ready(s, args.table)
@@ -719,7 +719,8 @@ def cmd_reconcile(args) -> None:
 
     s = state()
     try:
-        s.require_stage(args.table, ["reviewed", "in_parallel_run"])
+        # reconciled: the parallel run goes on until the business decides the cutover
+        s.require_stage(args.table, ["reviewed", "in_parallel_run", "reconciled"])
     except GateError as e:
         fail(str(e))
     v, disc, vhash = _validation_ready(s, args.table)
